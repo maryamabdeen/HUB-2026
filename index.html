@@ -67,6 +67,16 @@ select,input[type=text],input[type=search]{font:inherit;color:var(--text);backgr
 .login{max-width:420px;margin:40px auto;text-align:center}
 .demo{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 a{color:var(--accent)}
+button.kpi{font:inherit;color:inherit;text-align:right;cursor:pointer;width:100%}
+button.kpi:hover{border-color:var(--accent)}
+button.kpi.sel{border-color:var(--accent);background:rgba(63,193,176,.12)}
+input[type=date]{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%;color-scheme:dark}
+.xbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
+.xbar .grow{flex:1}
+#printArea{display:none;background:#fff;color:#000;padding:16px;font-family:var(--font)}
+#printArea table{width:100%;border-collapse:collapse;font-size:11px}
+#printArea th,#printArea td{border:1px solid #888;padding:4px 6px;color:#000}
+@media print{body.printing .wrap{display:none}body.printing #printArea{display:block}body{background:#fff}}
 @media (max-width:640px){
  .wrap{padding:14px 12px 40px}
  select,input[type=text],input[type=search]{font-size:16px;padding:10px}
@@ -103,6 +113,7 @@ a{color:var(--accent)}
 
   <section id="home" hidden>
     <div class="kpis" id="kpis"></div>
+    <div class="panel" id="kdetail" hidden></div>
     <div class="grid2">
       <div class="panel"><h2>زيارات آخر 30 يوم لكل سيلز</h2><div id="byPerson"></div></div>
       <div class="panel"><h2>شركات ما اتزارتش من 14 يوم أو أكتر</h2><div class="scroll"><table><thead><tr><th>الشركة</th><th>السيلز</th><th>آخر زيارة</th></tr></thead><tbody id="stale"></tbody></table></div></div>
@@ -130,6 +141,12 @@ a{color:var(--accent)}
     </div>
     <div class="panel">
       <h2 id="fhTitle">زياراتي</h2>
+      <div class="row">
+        <label for="vfrom">من تاريخ<input type="date" id="vfrom"></label>
+        <label for="vto">إلى تاريخ<input type="date" id="vto"></label>
+        <label for="vwho" id="vwhoWrap">السيلز<select id="vwho"><option value="">الكل</option></select></label>
+      </div>
+      <div class="xbar"><button class="btn sm ghost" data-exp="csv" data-src="visits">تصدير Excel</button><button class="btn sm ghost" data-exp="doc" data-src="visits">تصدير Word</button><button class="btn sm ghost" data-exp="pdf" data-src="visits">تصدير PDF</button><span class="mute" id="vcount"></span></div>
       <div class="scroll"><table><thead><tr><th>الوقت</th><th class="cs-who">السيلز</th><th>الشركة</th><th>النوع</th><th>المدة</th><th>الموقع</th><th>ملاحظة</th></tr></thead><tbody id="vbody"></tbody></table></div>
     </div>
   </section>
@@ -156,13 +173,13 @@ a{color:var(--accent)}
   </div>
 </div>
 
-<script src="https://accounts.google.com/gsi/client" async defer></script>
+<div id="printArea"></div>
 <script>
 /* ====== الإعدادات: بتتعدل مرة واحدة بس ====== */
 const CONFIG={
   WEBAPP_URL:'https://script.google.com/macros/s/AKfycbwZGyy3_-Ml2kfvV-p2nrbkpTDBcPqCRhNZ-mH2fjxlW6SmvQx6VI3psIzohOxLNQ82/exec',
   CLIENT_ID:'339933817655-i134imiq4mnelq078qj951p7g7jhiv7p.apps.googleusercontent.com',
-  DEMO:false
+  DEMO:true
 };
 /* ============================================ */
 const $=s=>document.querySelector(s);
@@ -170,7 +187,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const norm=s=>{const k=String(s||'').toLowerCase().replace(/\s+/g,' ').trim();return k==='taghreed anwar'?'taghred anwar':k};
 const ROLES={admin:'أدمن',director:'دايركتور',manager:'مدير',sales:'سيلز'};
 let TOKEN=null,ME=null,TEAM=[],TYPES=[],companies=[],visits=[],openV=null,clockOff=0;
-let tab='home',editing=null,picked=null,ftype=null,shown=100,busy=false,pollId=null;
+let LIVE=false,kpiSel=null,tab='home',editing=null,picked=null,ftype=null,shown=100,busy=false,pollId=null;
 const isAdmin=()=>ME&&ME.role==='admin';
 const seesAll=()=>ME&&['admin','director','manager'].includes(ME.role);
 
@@ -210,25 +227,109 @@ function fmsg(t,cls){const b=$('#fmsg');b.hidden=!t;b.className='note'+(cls?' '+
 
 /* ---------- Render ---------- */
 function renderNav(){
-  const t=[['home','نظرة عامة'],['field','الميدان'],['companies','الشركات']];
+  const t=[['home','نظرة عامة'],['field','الزيارات'],['companies','الشركات']];
   if(isAdmin())t.push(['admin','الإدارة']);
   $('#nav').innerHTML=t.map(x=>`<button role="tab" data-tab="${x[0]}" aria-selected="${x[0]===tab}">${x[1]}</button>`).join('');
   document.querySelectorAll('#app section').forEach(s=>s.hidden=s.id!==tab);
 }
-function renderHome(){
+function kpiList(){
   const now=nowMs(),lv=lastVisit();
   const v30=visits.filter(v=>now-v.ts<30*864e5),today=visits.filter(v=>new Date(v.ts).toDateString()===new Date(now).toDateString());
   const hrs=v30.reduce((a,v)=>a+(v.min||0),0)/60;
-  const unassigned=companies.filter(c=>!c.open&&!c.sales.length).length;
-  const k=[['شركات ظاهرة ليكي',companies.length],['زيارات اليوم',today.length],['زيارات 30 يوم',v30.length],['ساعات ميدان 30 يوم',hrs.toFixed(1)]];
-  if(seesAll())k.push(['جارية دلوقتي',visits.filter(v=>v.status==='مفتوحة').length],['شركات بدون سيلز',unassigned],['شركات مفتوحة',companies.filter(c=>c.open).length]);
-  $('#kpis').innerHTML=k.map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v">${x[1]}</div></div>`).join('');
+  const k=[
+    {key:'cos',label:'شركات ظاهرة ليكي',value:companies.length,kind:'cos',items:companies},
+    {key:'today',label:'زيارات اليوم',value:today.length,kind:'visits',items:today},
+    {key:'v30',label:'زيارات 30 يوم',value:v30.length,kind:'visits',items:v30},
+    {key:'hrs',label:'ساعات الزيارات 30 يوم',value:hrs.toFixed(1),kind:'visits',items:v30.slice().sort((a,b)=>(b.min||0)-(a.min||0))}];
+  if(seesAll()){
+    const live=visits.filter(v=>v.status==='مفتوحة');
+    k.push({key:'live',label:'جارية دلوقتي',value:live.length,kind:'visits',items:live},
+      {key:'none',label:'شركات بدون سيلز',value:companies.filter(c=>!c.open&&!c.sales.length).length,kind:'cos',items:companies.filter(c=>!c.open&&!c.sales.length)},
+      {key:'open',label:'شركات مفتوحة',value:companies.filter(c=>c.open).length,kind:'cos',items:companies.filter(c=>c.open)});
+  }
+  return k;
+}
+function renderHome(){
+  const now=nowMs(),lv=lastVisit();
+  const v30=visits.filter(v=>now-v.ts<30*864e5);
+  const ks=kpiList();
+  $('#kpis').innerHTML=ks.map(x=>`<button class="kpi${x.key===kpiSel?' sel':''}" data-kpi="${x.key}"><div class="l">${x.label}</div><div class="v">${x.value}</div></button>`).join('');
+  renderKpiDetail(ks);
   const per={};v30.forEach(v=>per[v.name]=(per[v.name]||0)+1);
   const rows=Object.entries(per).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...rows.map(r=>r[1]));
   $('#byPerson').innerHTML=rows.length?rows.map(r=>`<div class="bar"><span class="n">${esc(r[0])}</span><div class="t"><div class="f" style="width:${r[1]/mx*100}%"></div></div><span class="p">${r[1]}</span></div>`).join(''):'<p class="mute">مفيش زيارات متسجلة لسه.</p>';
   const stale=companies.filter(c=>!c.open).map(c=>({c,t:lv[c.id]||0})).filter(x=>!x.t||daysAgo(x.t)>=14).sort((a,b)=>a.t-b.t).slice(0,15);
   $('#stale').innerHTML=stale.length?stale.map(x=>`<tr><td data-l="الشركة">${esc(x.c.name)}</td><td data-l="السيلز">${esc(x.c.sales.join('، ')||'-')}</td><td data-l="آخر زيارة">${x.t?daysAgo(x.t)+' يوم':'لسه'}</td></tr>`).join(''):'<tr><td colspan="3" class="mute">مفيش.</td></tr>';
 }
+const VHEAD=['الوقت','السيلز','الشركة','النوع','المدة','الموقع','ملاحظة'];
+function visitTr(v,all){
+  const loc=mapLink(v.inLat,v.inLng,'دخول')+(v.out?' · '+mapLink(v.outLat,v.outLng,'خروج'):'');
+  const dur=v.status==='مفتوحة'?'<span class="chip live">جارية</span>':(v.status==='لم يسجل خروج'?'<span class="chip none">بدون خروج</span>':fmtMin(v.min));
+  return `<tr><td data-l="الوقت">${fmtDate(v.ts)}</td>${all?`<td data-l="السيلز">${esc(v.name)}</td>`:''}<td data-l="الشركة">${esc(v.companyName)}</td><td data-l="النوع">${esc(v.type)}</td><td data-l="المدة">${dur}</td><td data-l="الموقع">${loc||'-'}</td><td data-l="ملاحظة">${esc(v.note)||'-'}</td></tr>`;
+}
+function visitsTable(list,all,limit){
+  const head=VHEAD.filter(h=>all||h!=='السيلز').map(h=>`<th>${h}</th>`).join('');
+  const body=list.slice(0,limit).map(v=>visitTr(v,all)).join('')||`<tr><td colspan="7" class="mute">مفيش زيارات.</td></tr>`;
+  return `<div class="scroll"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+(list.length>limit?`<p class="mute">معروض ${limit} من ${list.length}. التصدير بيشمل الكل.</p>`:'');
+}
+function companiesTable(list,limit){
+  const lv=lastVisit();
+  const body=list.slice(0,limit).map(c=>{const st=c.open?'<span class="chip open">مفتوحة</span>':(c.sales.length?'-':'<span class="chip none">بدون سيلز</span>');
+    return `<tr><td data-l="الشركة"><b>${esc(c.name)}</b></td><td data-l="السيلز">${esc(c.sales.join('، ')||'-')}</td><td data-l="الحالة">${st}</td><td data-l="آخر زيارة">${fmtDate(lv[c.id])}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">مفيش شركات.</td></tr>';
+  return `<div class="scroll"><table><thead><tr><th>الشركة</th><th>السيلز</th><th>الحالة</th><th>آخر زيارة</th></tr></thead><tbody>${body}</tbody></table></div>`+(list.length>limit?`<p class="mute">معروض ${limit} من ${list.length}. التصدير بيشمل الكل.</p>`:'');
+}
+function renderKpiDetail(ks){
+  const el=$('#kdetail');
+  const k=(ks||kpiList()).find(x=>x.key===kpiSel);
+  if(!k){el.hidden=true;el.innerHTML='';return}
+  el.hidden=false;
+  el.innerHTML=`<div class="xbar"><h2 style="margin:0">${k.label} <span class="mute">(${k.items.length})</span></h2><span class="grow"></span><button class="btn sm ghost" data-exp="csv" data-src="kpi">Excel</button><button class="btn sm ghost" data-exp="doc" data-src="kpi">Word</button><button class="btn sm ghost" data-exp="pdf" data-src="kpi">PDF</button><button class="btn sm ghost" data-kpi-close="1">إغلاق</button></div>`+(k.kind==='visits'?visitsTable(k.items,seesAll(),100):companiesTable(k.items,100));
+}
+
+/* ---------- Export (Excel / Word / PDF) ---------- */
+const pad2=n=>String(n).padStart(2,'0');
+function isoDT(ts){if(!ts)return '';const d=new Date(ts);return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`}
+function mapUrl(la,ln){la=Number(la);ln=Number(ln);return isFinite(la)&&isFinite(ln)&&la&&ln?`https://www.google.com/maps?q=${la},${ln}`:''}
+function visitsExport(list,all){
+  const head=['الوقت'].concat(all?['السيلز']:[],['الشركة','النوع','المدة (دقيقة)','الحالة','موقع الدخول','موقع الخروج','ملاحظة']);
+  const rows=list.map(v=>[isoDT(v.ts)].concat(all?[v.name]:[],[v.companyName,v.type,v.min==null?'':v.min,v.status,mapUrl(v.inLat,v.inLng),v.out?mapUrl(v.outLat,v.outLng):'',v.note]));
+  return {head,rows};
+}
+function companiesExport(list){
+  const lv=lastVisit();
+  return {head:['الشركة','السيلز','الحالة','آخر زيارة'],rows:list.map(c=>[c.name,c.sales.join('، '),c.open?'مفتوحة':(c.sales.length?'موزعة':'بدون سيلز'),isoDT(lv[c.id])])};
+}
+function currentExport(src){
+  if(src==='visits'){const l=filteredVisits();return Object.assign({title:'تقرير الزيارات',file:'visits'},visitsExport(l,seesAll()))}
+  const k=kpiList().find(x=>x.key===kpiSel);if(!k)return null;
+  const d=k.kind==='visits'?visitsExport(k.items,seesAll()):companiesExport(k.items);
+  return Object.assign({title:k.label,file:'report-'+k.key},d);
+}
+const csvCell=v=>{let t=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(t)&&!/^-?\d+(\.\d+)?$/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+function download(name,mime,text){
+  const b=new Blob([text],{type:mime}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+function tableHtml(d){
+  return `<table border="1" cellspacing="0" cellpadding="4" style="border-collapse:collapse"><thead><tr>${d.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+function doExport(kind,src){
+  const d=currentExport(src);if(!d)return;
+  const day=isoDT(nowMs()).slice(0,10);
+  if(kind==='csv'){
+    download(`${d.file}-${day}.csv`,'text/csv;charset=utf-8','\ufeff'+[d.head].concat(d.rows).map(r=>r.map(csvCell).join(',')).join('\r\n'));
+  }else if(kind==='doc'){
+    download(`${d.file}-${day}.doc`,'application/msword',`<html xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(d.title)}</title></head><body dir="rtl" style="font-family:Arial"><h2>${esc(d.title)}</h2><p>${esc(day)}</p>${tableHtml(d)}</body></html>`);
+  }else if(kind==='pdf'){
+    $('#printArea').innerHTML=`<h2 dir="rtl">${esc(d.title)}</h2><p dir="rtl">${esc(day)} · ${d.rows.length} صف</p><div dir="rtl">${tableHtml(d)}</div>`;
+    document.body.classList.add('printing');
+    const done=()=>{document.body.classList.remove('printing');$('#printArea').innerHTML='';window.removeEventListener('afterprint',done)};
+    window.addEventListener('afterprint',done);
+    window.print();
+  }
+}
+
 function renderField(){
   const all=seesAll();
   $('#fOpen').hidden=!openV;$('#fNew').hidden=!!openV;
@@ -239,11 +340,21 @@ function renderField(){
   $('#fin').disabled=!picked||busy;
   $('#fhTitle').textContent=all?'آخر الزيارات':'زياراتي';
   document.querySelectorAll('.cs-who').forEach(x=>x.hidden=!all);
-  const mine=visits.slice(0,60);
-  $('#vbody').innerHTML=mine.map(v=>{
-    const loc=mapLink(v.inLat,v.inLng,'دخول')+(v.out?' · '+mapLink(v.outLat,v.outLng,'خروج'):'');
-    const dur=v.status==='مفتوحة'?'<span class="chip live">جارية</span>':(v.status==='لم يسجل خروج'?'<span class="chip none">بدون خروج</span>':fmtMin(v.min));
-    return `<tr><td data-l="الوقت">${fmtDate(v.ts)}</td>${all?`<td data-l="السيلز">${esc(v.name)}</td>`:''}<td data-l="الشركة">${esc(v.companyName)}</td><td data-l="النوع">${esc(v.type)}</td><td data-l="المدة">${dur}</td><td data-l="الموقع">${loc||'-'}</td><td data-l="ملاحظة">${esc(v.note)||'-'}</td></tr>`}).join('')||`<tr><td colspan="7" class="mute">مفيش زيارات لسه.</td></tr>`;
+  renderFilters();
+  const fl=filteredVisits();
+  $('#vcount').textContent=fl.length+' زيارة';
+  $('#vbody').innerHTML=fl.slice(0,300).map(v=>visitTr(v,all)).join('')||`<tr><td colspan="7" class="mute">مفيش زيارات.</td></tr>`;
+}
+function filteredVisits(){
+  const f=$('#vfrom').value,t=$('#vto').value,w=$('#vwho').value;
+  const from=f?new Date(f+'T00:00:00').getTime():0,to=t?new Date(t+'T23:59:59').getTime():Infinity;
+  return visits.filter(v=>v.ts>=from&&v.ts<=to&&(!w||v.name===w));
+}
+function renderFilters(){
+  const all=seesAll();$('#vwhoWrap').hidden=!all;
+  if(!all)return;
+  const names=[...new Set(visits.map(v=>v.name))].sort(),sig=names.join('|'),sel=$('#vwho');
+  if(sel.dataset.sig!==sig){const cur=sel.value;sel.innerHTML='<option value="">الكل</option>'+names.map(n=>`<option>${esc(n)}</option>`).join('');sel.dataset.sig=sig;sel.value=names.includes(cur)?cur:''}
 }
 function tick(){
   if(!openV)return;
@@ -256,12 +367,12 @@ function renderCompanies(){
   const total=list.length;list=list.slice(0,shown);
   $('#cbody').innerHTML=list.map(c=>{
     const st=c.open?'<span class="chip open">مفتوحة</span>':(c.sales.length?'':'<span class="chip none">بدون سيلز</span>');
-    return `<tr><td data-l="الشركة"><b>${esc(c.name)}</b></td><td data-l="السيلز">${esc(c.sales.join('، ')||'-')}</td><td data-l="الحالة">${st||'-'}</td><td data-l="آخر زيارة">${fmtDate(lv[c.id])}</td><td class="act"><button class="btn sm ghost" data-go="${esc(c.id)}">أنا رايح</button>${isAdmin()?` <button class="btn sm" data-edit="${esc(c.id)}">توزيع</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">مفيش شركات.</td></tr>';
+    return `<tr><td data-l="الشركة"><b>${esc(c.name)}</b></td><td data-l="السيلز">${esc(c.sales.join('، ')||'-')}</td><td data-l="الحالة">${st||'-'}</td><td data-l="آخر زيارة">${fmtDate(lv[c.id])}</td><td class="act"><button class="btn sm ghost" data-go="${esc(c.id)}">أنا رايح</button>${isAdmin()&&!LIVE?` <button class="btn sm" data-edit="${esc(c.id)}">توزيع</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="5" class="mute">مفيش شركات.</td></tr>';
   $('#cmore').innerHTML=total>shown?`معروض ${shown} من ${total}. <button class="btn sm ghost" id="more">عرض المزيد</button>`:`الإجمالي ${total}`;
 }
 function renderEditor(){
   const el=$('#editor');
-  if(!isAdmin()||!editing){el.innerHTML='';el.dataset.id='';return}
+  if(!isAdmin()||LIVE||!editing){el.innerHTML='';el.dataset.id='';return}
   if(el.dataset.id===editing)return;
   const c=companies.find(x=>x.id===editing);if(!c){el.innerHTML='';return}
   el.dataset.id=editing;
@@ -293,7 +404,7 @@ async function boot(){
     clearErr();
     const b=await api('getBoot');
     if(!b.ok){showLogin('الحساب '+(b.email||'')+' غير مسجل في النظام. اطلبي من الأدمن يضيفك.');return}
-    ME=b.me;TEAM=b.team;TYPES=b.types;ftype=null;$('#login').hidden=true;$('#app').hidden=false;
+    ME=b.me;TEAM=b.team;TYPES=b.types;LIVE=!!b.liveSource;ftype=null;$('#login').hidden=true;$('#app').hidden=false;
     await load();
     if(!pollId)pollId=setInterval(()=>{if(!document.hidden&&!editing&&!busy)load()},60000);
   }catch(e){if(!(e instanceof AuthError))showLogin('تعذر التحميل: '+e.message)}
@@ -310,6 +421,9 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('button,input');if(!t)return;
   try{
     if(t.dataset.demo){demoRole(t.dataset.demo);return}
+    if(t.dataset.kpi){kpiSel=kpiSel===t.dataset.kpi?null:t.dataset.kpi;renderHome();if(kpiSel)$('#kdetail').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+    if(t.dataset.kpiClose){kpiSel=null;renderHome();return}
+    if(t.dataset.exp){doExport(t.dataset.exp,t.dataset.src);return}
     if(t.dataset.tab){tab=t.dataset.tab;fmsg('');renderAll();return}
     if(t.dataset.type){ftype=t.dataset.type;renderField();return}
     if(t.id==='more'){shown+=100;renderCompanies();return}
@@ -341,6 +455,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('input',e=>{
   if(e.target.id==='cs'||e.target.id==='cf'){shown=100;renderCompanies()}
+  if(e.target.id==='vfrom'||e.target.id==='vto'||e.target.id==='vwho')renderField();
   if(e.target.id==='fq'){
     picked=null;const q=norm(e.target.value);
     const res=q.length<2?[]:companies.filter(c=>norm(c.name).includes(q)).slice(0,8);
