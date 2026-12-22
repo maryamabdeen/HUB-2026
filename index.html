@@ -103,15 +103,15 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
 <div class="wrap">
   <header><h1>توزيع الشركات والزيارات</h1><div class="who" id="who"></div></header>
   <div class="note" id="demoNote" hidden>نسخة تجريبية: كل البيانات وهمية، واللوكيشن ممكن يكون محاكي. مفيش حاجة بتتحفظ.</div>
-  <div class="demo" id="demoBar" hidden><span class="mute">اعرضي كـ:</span>
+  <div class="demo" id="demoBar" hidden><span class="mute">عرض كـ:</span>
     <button class="btn sm ghost" data-demo="sales">سيلز</button><button class="btn sm ghost" data-demo="director">دايركتور</button><button class="btn sm ghost" data-demo="admin">أدمن</button></div>
-  <div class="row" id="viewBar" hidden><label for="viewas">اعرضي كـ (معاينة للعرض فقط)<select id="viewas"></select></label></div>
-  <div class="note" id="viewNote" hidden>وضع معاينة: بتشوفي الصفحة زي ما هتظهر للدور ده. الأزرار اللي بتسجل حاجة (Check-in وحجز المواعيد وغيرها) متوقفة هنا. ارجعي لـ "أنا (أدمن)" للشغل الفعلي.</div>
+  <div class="row" id="viewBar" hidden><label for="viewas">عرض كـ (معاينة للعرض فقط)<select id="viewas"></select></label></div>
+  <div class="note" id="viewNote" hidden>وضع معاينة: الصفحة بتظهر زي ما هتظهر للدور ده. الأزرار اللي بتسجل حاجة (Check-in وحجز المواعيد وغيرها) متوقفة هنا. ارجعي لـ "أنا (أدمن)" للشغل الفعلي.</div>
   <div class="note err" id="banner" hidden></div>
 
   <div class="panel login" id="login" hidden>
     <h2>تسجيل الدخول</h2>
-    <p class="mute">ادخلي بحساب جوجل بتاعك. لازم الإيميل يكون مضاف عند الأدمن.</p>
+    <p class="mute">الدخول بحساب جوجل. لازم الإيميل يكون مضاف عند الأدمن.</p>
     <div id="gbtn" style="display:flex;justify-content:center"></div>
     <p class="mute" id="loginMsg"></p>
   </div>
@@ -144,7 +144,7 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
     <div class="panel" id="fNew">
       <h2>أنا رايح...</h2>
       <div class="seg" id="ftypes"></div>
-      <label for="fq" style="margin-bottom:8px">الشركة<input type="search" id="fq" placeholder="اكتبي جزء من اسم الشركة" autocomplete="off"></label>
+      <label for="fq" style="margin-bottom:8px">الشركة<input type="search" id="fq" placeholder="جزء من اسم الشركة" autocomplete="off"></label>
       <div class="pick" id="flist"></div>
       <div id="fpick" class="mute" style="margin-bottom:12px"></div>
       <button class="btn xl" id="fin" disabled>Check-in</button>
@@ -167,7 +167,7 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
     <div class="panel">
       <h2>موعد جديد</h2>
       <div class="seg" id="atypes"></div>
-      <label for="aq" style="margin-bottom:8px">الشركة<input type="search" id="aq" placeholder="اكتبي جزء من اسم الشركة" autocomplete="off"></label>
+      <label for="aq" style="margin-bottom:8px">الشركة<input type="search" id="aq" placeholder="جزء من اسم الشركة" autocomplete="off"></label>
       <div class="pick" id="alist"></div>
       <div id="apick" class="mute" style="margin-bottom:12px"></div>
       <div class="row">
@@ -185,8 +185,8 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
   <section id="companies" hidden>
     <div class="panel">
       <div class="row">
-        <label for="cs">بحث باسم الشركة<input type="search" id="cs" placeholder="اكتبي جزء من الاسم"></label>
-        <label for="cf">عرض<select id="cf"><option value="all">كل شركاتي</option><option value="open">المفتوحة فقط</option><option value="none">بدون سيلز</option></select></label>
+        <label for="cs">بحث باسم الشركة<input type="search" id="cs" placeholder="جزء من الاسم"></label>
+        <label for="cf">عرض<select id="cf"><option value="all">كل الشركات</option><option value="open">المفتوحة فقط</option><option value="none">بدون سيلز</option></select></label>
       </div>
       <div id="editor"></div>
       <div class="scroll"><table><thead><tr><th>الشركة</th><th>السيلز</th><th>الحالة</th><th>آخر زيارة</th><th></th></tr></thead><tbody id="cbody"></tbody></table></div>
@@ -217,19 +217,22 @@ const CONFIG={
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>{const k=String(s||'').toLowerCase().replace(/\s+/g,' ').trim();return k==='taghreed anwar'?'taghred anwar':k};
-const ROLES={admin:'أدمن',director:'دايركتور',manager:'مدير',sales:'سيلز'};
+const ROLES={admin:'أدمن',director:'دايركتور',cco:'CCO',owner:'رئيس مجلس الإدارة',manager:'مدير',sales:'سيلز'};
 let TOKEN=null,ME=null,TEAM=[],TYPES=[],OUTCOMES=[],companies=[],visits=[],appts=[],openV=null,clockOff=0;
 let apptPick=null,atype=null,outcome='',linkedAppt=null;
 let LIVE=false,kpiSel=null,tab='home',editing=null,picked=null,ftype=null,shown=100,busy=false,pollId=null;
 let VIEW='',RAW=null;
-const EFF=()=>{if(!ME||ME.role!=='admin'||!VIEW)return ME;if(VIEW==='director')return Object.assign({},ME,{role:'director'});return {email:'',name:VIEW.slice(2),role:'sales'}};
+const EFF=()=>{if(!ME||ME.role!=='admin'||!VIEW)return ME;if(VIEW==='director')return Object.assign({},ME,{role:'director'});if(VIEW.startsWith('m:'))return {email:'',name:VIEW.slice(2),role:'manager'};return {email:'',name:VIEW.slice(2),role:'sales'}};
 const isAdmin=()=>{const m=EFF();return !!m&&m.role==='admin'};
-const seesAll=()=>{const m=EFF();return !!m&&['admin','director','manager'].includes(m.role)};
+const seesAll=()=>{const m=EFF();return !!m&&['admin','director','cco','owner','manager'].includes(m.role)};
 const previewing=()=>ME&&ME.role==='admin'&&!!VIEW;
 function applyView(){
   if(!RAW)return;
   let c=RAW.companies,v=RAW.visits,a=RAW.appts,o=RAW.open;
-  if(previewing()&&VIEW.startsWith('s:')){
+  if(previewing()&&VIEW.startsWith('m:')){
+    const n=norm(VIEW.slice(2)),mine=RAW.companies.filter(x=>(x.mgr||[]).some(q=>norm(q)===n)),team=new Set([n]);mine.forEach(x=>x.sales.forEach(q=>team.add(norm(q))));
+    c=RAW.companies.filter(x=>mine.includes(x)||x.open);v=v.filter(x=>team.has(norm(x.name)));a=a.filter(x=>team.has(norm(x.name)));o=null;
+  }else if(previewing()&&VIEW.startsWith('s:')){
     const n=norm(VIEW.slice(2));
     c=c.filter(x=>x.open||x.sales.some(q=>norm(q)===n));v=v.filter(x=>norm(x.name)===n);a=a.filter(x=>norm(x.name)===n);o=v.find(x=>x.status==='مفتوحة')||null;
   }else if(previewing())o=null;
@@ -242,7 +245,7 @@ async function api(fn,...args){
   if(CONFIG.DEMO)return demoApi(fn,args);
   const r=await fetch(CONFIG.WEBAPP_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:TOKEN,fn,args})});
   let j;try{j=await r.json()}catch(e){throw new Error('تعذر الاتصال بالسيرفر')}
-  if(!j.ok){if(j.auth){TOKEN=null;try{sessionStorage.removeItem('tk')}catch(e){}showLogin('انتهت الجلسة. سجلي الدخول تاني.');throw new AuthError(j.error)}throw new Error(j.error)}
+  if(!j.ok){if(j.auth){TOKEN=null;try{sessionStorage.removeItem('tk')}catch(e){}showLogin('انتهت الجلسة. لازم تسجيل الدخول من جديد.');throw new AuthError(j.error)}throw new Error(j.error)}
   return j.data;
 }
 
@@ -254,7 +257,7 @@ function getPos(){
     navigator.geolocation.getCurrentPosition(
       p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),
       e=>{if(CONFIG.DEMO){sim();return}
-        rej(new Error(e.code===1?'الموقع مرفوض. اسمحي للموقع من إعدادات المتصفح وحاولي تاني.':'مقدرتش أحدد موقعك. جربي في مكان مفتوح وتأكدي إن الـ GPS شغال.'))},
+        rej(new Error(e.code===1?'الموقع مرفوض. لازم السماح للموقع من إعدادات المتصفح والمحاولة تاني.':'مقدرتش أحدد موقعك. الأفضل مكان مفتوح مع التأكد إن الـ GPS شغال.'))},
       {enableHighAccuracy:true,timeout:CONFIG.DEMO?4000:25000,maximumAge:0});
   });
 }
@@ -283,7 +286,7 @@ function kpiList(){
   const todayAp=appts.filter(a=>a.status!=='ملغي'&&new Date(a.start).toDateString()===new Date(now).toDateString()).sort((x,y)=>x.start-y.start);
   const hrs=v30.reduce((a,v)=>a+(v.min||0),0)/60;
   const k=[
-    {key:'cos',label:'شركات ظاهرة ليكي',value:companies.length,kind:'cos',items:companies},
+    {key:'cos',label:'الشركات المتاحة',value:companies.length,kind:'cos',items:companies},
     {key:'today',label:'زيارات اليوم',value:today.length,kind:'visits',items:today},
     {key:'atoday',label:'مواعيد اليوم',value:todayAp.length,kind:'appts',items:todayAp},
     {key:'v30',label:'زيارات 30 يوم',value:v30.length,kind:'visits',items:v30},
@@ -424,7 +427,7 @@ function apptChip(a){
 function apptCard(a,all){
   const mine=!previewing()&&ME&&a.email===ME.email,sameDay=new Date(a.start).toDateString()===new Date(nowMs()).toDateString();
   const canGo=mine&&!openV&&companies.some(c=>c.id===a.companyId)&&a.start-nowMs()<12*36e5;
-  return `<div class="appt${sameDay?' today':''}"><div><div class="t">${fmtDate(a.start)}${apptChip(a)}</div><div><b>${esc(a.companyName)}</b> · ${esc(a.type)}${all?' · '+esc(a.name):''}</div>${a.note?`<div class="mute">${esc(a.note)}</div>`:''}</div><div class="a">${canGo?`<button class="btn sm" data-astart="${esc(a.id)}">ابدأ Check-in</button>`:''}${(mine||(!previewing()&&(ME.role==='admin'||ME.role==='director')))?`<button class="btn sm ghost" data-acancel="${esc(a.id)}">إلغاء</button>`:''}</div></div>`;
+  return `<div class="appt${sameDay?' today':''}"><div><div class="t">${fmtDate(a.start)}${apptChip(a)}</div><div><b>${esc(a.companyName)}</b> · ${esc(a.type)}${all?' · '+esc(a.name):''}</div>${a.note?`<div class="mute">${esc(a.note)}</div>`:''}</div><div class="a">${canGo?`<button class="btn sm" data-astart="${esc(a.id)}">ابدأ Check-in</button>`:''}${(mine||(!previewing()&&['admin','director','cco','owner'].includes(ME.role)))?`<button class="btn sm ghost" data-acancel="${esc(a.id)}">إلغاء</button>`:''}</div></div>`;
 }
 function renderAppts(){
   const all=seesAll(),now=nowMs();
@@ -475,8 +478,8 @@ function renderAll(){
   renderNav();
   $('#who').innerHTML=`أهلاً <b>${esc(ME.name)}</b> (${ROLES[ME.role]||esc(ME.role)})`;
   const vb=$('#viewBar');vb.hidden=ME.role!=='admin';
-  if(ME.role==='admin'){const sales=TEAM.filter(p=>p.role==='sales').map(p=>p.name),sig=sales.join('|'),sel=$('#viewas');
-    if(sel.dataset.sig!==sig){sel.innerHTML='<option value="">أنا (أدمن)</option><option value="director">دايركتور</option>'+sales.map(n=>`<option value="s:${esc(n)}">سيلز: ${esc(n)}</option>`).join('');sel.dataset.sig=sig}
+  if(ME.role==='admin'){const sales=TEAM.filter(p=>p.role==='sales').map(p=>p.name),mgrs=TEAM.filter(p=>p.role==='manager').map(p=>p.name),sig=mgrs.join('|')+'#'+sales.join('|'),sel=$('#viewas');
+    if(sel.dataset.sig!==sig){sel.innerHTML='<option value="">أنا (أدمن)</option><option value="director">دايركتور</option>'+mgrs.map(n=>`<option value="m:${esc(n)}">مدير: ${esc(n)}</option>`).join('')+sales.map(n=>`<option value="s:${esc(n)}">سيلز: ${esc(n)}</option>`).join('');sel.dataset.sig=sig}
     sel.value=VIEW;$('#viewNote').hidden=!VIEW}
   renderHome();renderField();renderOutcomes();renderAppts();renderCompanies();renderEditor();renderAdmin();
 }
@@ -494,7 +497,7 @@ async function boot(){
   try{
     clearErr();
     const b=await api('getBoot');
-    if(!b.ok){showLogin('الحساب '+(b.email||'')+' غير مسجل في النظام. اطلبي من الأدمن يضيفك.');return}
+    if(!b.ok){showLogin('الحساب '+(b.email||'')+' غير مسجل في النظام. لازم الأدمن يضيف الإيميل.');return}
     ME=b.me;TEAM=b.team;TYPES=b.types;OUTCOMES=b.outcomes||[];LIVE=!!b.liveSource;ftype=null;$('#login').hidden=true;$('#app').hidden=false;
     await load();
     if(!pollId)pollId=setInterval(()=>{if(!document.hidden&&!editing&&!busy)load()},60000);
@@ -522,11 +525,11 @@ document.addEventListener('click',async e=>{
     if(t.dataset.atype){atype=t.dataset.atype;renderAppts();return}
     if(t.dataset.apick){apptPick=companies.find(x=>x.id===t.dataset.apick);$('#aq').value=apptPick.name;$('#alist').innerHTML='';renderAppts();return}
     if(t.dataset.astart){const a=appts.find(x=>x.id===t.dataset.astart);const c=a&&companies.find(x=>x.id===a.companyId);
-      if(c){picked=c;ftype=TYPES.includes(a.type)?a.type:ftype;linkedAppt=a;$('#fq').value=c.name;$('#flist').innerHTML='';tab='field';fmsg('الموعد جاهز. اضغطي Check-in أول ما توصلي.','good');renderAll()}return}
+      if(c){picked=c;ftype=TYPES.includes(a.type)?a.type:ftype;linkedAppt=a;$('#fq').value=c.name;$('#flist').innerHTML='';tab='field';fmsg('الموعد جاهز. Check-in أول الوصول.','good');renderAll()}return}
     if(t.dataset.acancel){if(!confirm('إلغاء الموعد؟'))return;t.disabled=true;await api('cancelAppointment',t.dataset.acancel);amsg('اتلغى الموعد.','good');await load();return}
     if(t.id==='asave'){
       if(!apptPick||busy)return;const ms=new Date($('#awhen').value).getTime();
-      if(!isFinite(ms)||ms<Date.now()){amsg('اختاري وقت جاي.','err');return}
+      if(!isFinite(ms)||ms<Date.now()){amsg('لازم وقت جاي.','err');return}
       busy=true;t.disabled=true;
       try{const r=await api('addAppointment',{companyId:apptPick.id,type:atype,startMs:ms,note:$('#anote').value.trim(),email:seesAll()?$('#awho').value:''});
         amsg(r.calendar?'اتحفظ الموعد واتضاف للكالندر مع تذكير.':'اتحفظ الموعد. (الكالندر مش متاح دلوقتي، هيوصلك إيميل الصبح.)','good');
@@ -555,7 +558,7 @@ document.addEventListener('click',async e=>{
       try{
         const p=await getPos();
         const fv=$('#ffollow').value,fMs=outcome==='محتاج متابعة'&&fv?new Date(fv).getTime():0;
-        if(outcome==='محتاج متابعة'&&(!fMs||fMs<=Date.now())){fmsg('اختاري موعد متابعة جاي.','err');busy=false;t.disabled=false;return}
+        if(outcome==='محتاج متابعة'&&(!fMs||fMs<=Date.now())){fmsg('لازم موعد متابعة جاي.','err');busy=false;t.disabled=false;return}
         const r=await api('checkOut',{lat:p.lat,lng:p.lng,acc:p.acc,note:$('#fnote').value.trim(),outcome,followUpMs:fMs});
         $('#fnote').value='';$('#ffollow').value='';outcome='';
         fmsg('تم الـ Check-out. المدة: '+fmtMin(r.minutes)+(r.follow?(r.calendar?'. اتسجل موعد المتابعة في الكالندر.':'. اتسجل موعد المتابعة (الكالندر مش متاح دلوقتي).'):''),'good');
@@ -611,7 +614,7 @@ async function demoApi(fn,a){
     const p=a[0];if(!p.lat||!p.lng)throw new Error('اللوكيشن مطلوب.');
     const c=D.co.find(x=>x.id===p.companyId);if(!c)throw new Error('الشركة غير موجودة');
     if(!all&&!mineCo(c))throw new Error('الشركة دي مش ضمن شركاتك');
-    const o=D.vs.find(v=>v.email===m.email&&v.status==='مفتوحة');if(o)throw new Error('عندك زيارة مفتوحة عند '+o.companyName+'. اعملي Check-out الأول.');
+    const o=D.vs.find(v=>v.email===m.email&&v.status==='مفتوحة');if(o)throw new Error('عندك زيارة مفتوحة عند '+o.companyName+'. لازم Check-out الأول.');
     D.vs.push({id:'n'+Date.now(),email:m.email,name:m.name,companyId:c.id,companyName:c.name,type:p.type,ts:Date.now(),inLat:p.lat,inLng:p.lng,out:0,outLat:'',outLng:'',min:null,note:'',status:'مفتوحة',outcome:'',follow:''});
     const ap=D.ap.find(x=>x.id===p.apptId&&x.email===m.email&&x.status==='مجدول'&&x.companyId===c.id);if(ap)ap.status='تم';return true}
   if(fn==='checkOut'){
