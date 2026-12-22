@@ -105,6 +105,8 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
   <div class="note" id="demoNote" hidden>نسخة تجريبية: كل البيانات وهمية، واللوكيشن ممكن يكون محاكي. مفيش حاجة بتتحفظ.</div>
   <div class="demo" id="demoBar" hidden><span class="mute">اعرضي كـ:</span>
     <button class="btn sm ghost" data-demo="sales">سيلز</button><button class="btn sm ghost" data-demo="director">دايركتور</button><button class="btn sm ghost" data-demo="admin">أدمن</button></div>
+  <div class="row" id="viewBar" hidden><label for="viewas">اعرضي كـ (معاينة للعرض فقط)<select id="viewas"></select></label></div>
+  <div class="note" id="viewNote" hidden>وضع معاينة: بتشوفي الصفحة زي ما هتظهر للدور ده. الأزرار اللي بتسجل حاجة (Check-in وحجز المواعيد وغيرها) متوقفة هنا. ارجعي لـ "أنا (أدمن)" للشغل الفعلي.</div>
   <div class="note err" id="banner" hidden></div>
 
   <div class="panel login" id="login" hidden>
@@ -219,8 +221,20 @@ const ROLES={admin:'أدمن',director:'دايركتور',manager:'مدير',sal
 let TOKEN=null,ME=null,TEAM=[],TYPES=[],OUTCOMES=[],companies=[],visits=[],appts=[],openV=null,clockOff=0;
 let apptPick=null,atype=null,outcome='',linkedAppt=null;
 let LIVE=false,kpiSel=null,tab='home',editing=null,picked=null,ftype=null,shown=100,busy=false,pollId=null;
-const isAdmin=()=>ME&&ME.role==='admin';
-const seesAll=()=>ME&&['admin','director','manager'].includes(ME.role);
+let VIEW='',RAW=null;
+const EFF=()=>{if(!ME||ME.role!=='admin'||!VIEW)return ME;if(VIEW==='director')return Object.assign({},ME,{role:'director'});return {email:'',name:VIEW.slice(2),role:'sales'}};
+const isAdmin=()=>{const m=EFF();return !!m&&m.role==='admin'};
+const seesAll=()=>{const m=EFF();return !!m&&['admin','director','manager'].includes(m.role)};
+const previewing=()=>ME&&ME.role==='admin'&&!!VIEW;
+function applyView(){
+  if(!RAW)return;
+  let c=RAW.companies,v=RAW.visits,a=RAW.appts,o=RAW.open;
+  if(previewing()&&VIEW.startsWith('s:')){
+    const n=norm(VIEW.slice(2));
+    c=c.filter(x=>x.open||x.sales.some(q=>norm(q)===n));v=v.filter(x=>norm(x.name)===n);a=a.filter(x=>norm(x.name)===n);o=v.find(x=>x.status==='مفتوحة')||null;
+  }else if(previewing())o=null;
+  companies=c;visits=v;appts=a;openV=o;
+}
 
 /* ---------- API ---------- */
 class AuthError extends Error{}
@@ -408,9 +422,9 @@ function apptChip(a){
   return a.start<nowMs()-2*36e5?'<span class="chip warn">فاتت</span>':'<span class="chip live">مجدول</span>';
 }
 function apptCard(a,all){
-  const mine=ME&&a.email===ME.email,sameDay=new Date(a.start).toDateString()===new Date(nowMs()).toDateString();
+  const mine=!previewing()&&ME&&a.email===ME.email,sameDay=new Date(a.start).toDateString()===new Date(nowMs()).toDateString();
   const canGo=mine&&!openV&&companies.some(c=>c.id===a.companyId)&&a.start-nowMs()<12*36e5;
-  return `<div class="appt${sameDay?' today':''}"><div><div class="t">${fmtDate(a.start)}${apptChip(a)}</div><div><b>${esc(a.companyName)}</b> · ${esc(a.type)}${all?' · '+esc(a.name):''}</div>${a.note?`<div class="mute">${esc(a.note)}</div>`:''}</div><div class="a">${canGo?`<button class="btn sm" data-astart="${esc(a.id)}">ابدأ Check-in</button>`:''}${(mine||ME.role==='admin'||ME.role==='director')?`<button class="btn sm ghost" data-acancel="${esc(a.id)}">إلغاء</button>`:''}</div></div>`;
+  return `<div class="appt${sameDay?' today':''}"><div><div class="t">${fmtDate(a.start)}${apptChip(a)}</div><div><b>${esc(a.companyName)}</b> · ${esc(a.type)}${all?' · '+esc(a.name):''}</div>${a.note?`<div class="mute">${esc(a.note)}</div>`:''}</div><div class="a">${canGo?`<button class="btn sm" data-astart="${esc(a.id)}">ابدأ Check-in</button>`:''}${(mine||(!previewing()&&(ME.role==='admin'||ME.role==='director')))?`<button class="btn sm ghost" data-acancel="${esc(a.id)}">إلغاء</button>`:''}</div></div>`;
 }
 function renderAppts(){
   const all=seesAll(),now=nowMs();
@@ -460,15 +474,19 @@ function renderAll(){
   if(!ME)return;
   renderNav();
   $('#who').innerHTML=`أهلاً <b>${esc(ME.name)}</b> (${ROLES[ME.role]||esc(ME.role)})`;
+  const vb=$('#viewBar');vb.hidden=ME.role!=='admin';
+  if(ME.role==='admin'){const sales=TEAM.filter(p=>p.role==='sales').map(p=>p.name),sig=sales.join('|'),sel=$('#viewas');
+    if(sel.dataset.sig!==sig){sel.innerHTML='<option value="">أنا (أدمن)</option><option value="director">دايركتور</option>'+sales.map(n=>`<option value="s:${esc(n)}">سيلز: ${esc(n)}</option>`).join('');sel.dataset.sig=sig}
+    sel.value=VIEW;$('#viewNote').hidden=!VIEW}
   renderHome();renderField();renderOutcomes();renderAppts();renderCompanies();renderEditor();renderAdmin();
 }
 async function load(){
-  try{const d=await api('getData');companies=d.companies;visits=d.visits;appts=d.appts||[];openV=d.open;clockOff=d.serverNow-Date.now();renderAll()}catch(e){showErr(e)}
+  try{const d=await api('getData');RAW={companies:d.companies,visits:d.visits,appts:d.appts||[],open:d.open};applyView();clockOff=d.serverNow-Date.now();renderAll()}catch(e){showErr(e)}
 }
 
 /* ---------- Login / boot ---------- */
 function showLogin(msg){
-  $('#app').hidden=true;$('#login').hidden=false;$('#loginMsg').textContent=msg||'';ME=null;
+  $('#app').hidden=true;$('#login').hidden=false;$('#loginMsg').textContent=msg||'';ME=null;VIEW='';RAW=null;
   if(pollId){clearInterval(pollId);pollId=null}
   if(window.google&&google.accounts&&google.accounts.id){google.accounts.id.renderButton($('#gbtn'),{theme:'filled_black',size:'large',text:'signin_with',locale:'ar'})}
 }
@@ -494,6 +512,7 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('button,input');if(!t)return;
   try{
     if(t.dataset.demo){demoRole(t.dataset.demo);return}
+    if(previewing()&&(['fin','fout','asave','esave'].includes(t.id)||t.dataset.astart||t.dataset.acancel||t.dataset.edit)){fmsg('وضع معاينة: الإجراء ده متوقف. ارجعي لـ "أنا (أدمن)".','err');amsg('وضع معاينة: الإجراء ده متوقف. ارجعي لـ "أنا (أدمن)".','err');return}
     if(t.dataset.kpi){kpiSel=kpiSel===t.dataset.kpi?null:t.dataset.kpi;renderHome();if(kpiSel)$('#kdetail').scrollIntoView({behavior:'smooth',block:'nearest'});return}
     if(t.dataset.kpiClose){kpiSel=null;renderHome();return}
     if(t.dataset.exp){doExport(t.dataset.exp,t.dataset.src);return}
@@ -544,7 +563,7 @@ document.addEventListener('click',async e=>{
       busy=false;t.disabled=false;await load();return}
   }catch(err){showErr(err);if(t.disabled)t.disabled=false;busy=false}
 });
-document.addEventListener('change',e=>{if(e.target.id==='awhen')renderAppts()});
+document.addEventListener('change',e=>{if(e.target.id==='awhen')renderAppts();if(e.target.id==='viewas'){VIEW=e.target.value;kpiSel=null;picked=null;apptPick=null;editing=null;tab='home';applyView();renderAll()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='cs'||e.target.id==='cf'){shown=100;renderCompanies()}
   if(e.target.id==='vfrom'||e.target.id==='vto'||e.target.id==='vwho')renderField();
