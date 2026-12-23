@@ -222,6 +222,7 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
     <div class="panel">
       <div class="xbar"><h2 style="margin:0" id="rTitle">ترتيب السيلز</h2><span class="grow"></span><button class="btn sm ghost" data-exp="csv" data-src="rank">Excel</button><button class="btn sm ghost" data-exp="doc" data-src="rank">Word</button><button class="btn sm ghost" data-exp="pdf" data-src="rank">PDF</button></div>
       <div class="seg" id="rranges"></div>
+      <div class="row" id="rcustom" hidden style="margin-top:10px"><label for="rfrom">من<input type="date" id="rfrom"></label><label for="rto">إلى<input type="date" id="rto"></label><button class="btn sm" id="rgo" type="button">عرض</button></div>
       <div class="note" id="rmsg" hidden></div>
       <div class="scroll"><table><thead><tr><th>#</th><th>السيلز</th><th>زيارات</th><th>ساعات</th><th>شركات</th><th>مهتم</th><th>متابعة</th><th>حجز</th><th>مش مهتم</th><th>مواعيد</th><th>تمت</th><th>فاتت</th><th>الالتزام</th></tr></thead><tbody id="rbody"></tbody></table></div>
       <p class="mute" id="rnote">الالتزام = المواعيد اللي اتعملت ÷ (اللي اتعملت + اللي فاتت).</p>
@@ -573,13 +574,16 @@ function renderOutcomes(){
   const w=$('#ffollowWrap');w.hidden=outcome!=='محتاج متابعة';
   if(!w.hidden&&!$('#ffollow').value){const d=new Date(nowMs()+3*864e5);d.setHours(11,0,0,0);$('#ffollow').value=dtLocal(d.getTime())}
 }
-const RANGES=[['week','آخر 7 أيام'],['month','الشهر الحالي'],['prev','الشهر اللي فات'],['30','آخر 30 يوم']];
+const RANGES=[['week','آخر 7 أيام'],['month','الشهر الحالي'],['prev','الشهر اللي فات'],['30','آخر 30 يوم'],['custom','تاريخ محدد']];
 async function loadRank(){
   renderRank();
-  try{rankData=await api('getLeaderboard',{range:rankRange});$('#rmsg').hidden=true}catch(err){if(err instanceof AuthError)return;rankData=null;const b=$('#rmsg');b.hidden=false;b.className='note err';b.textContent=err.message}
+  const cu=rankRange==='custom';$('#rcustom').hidden=!cu;
+  if(cu&&(!$('#rfrom').value||!$('#rto').value)){rankData=null;renderRank();return}
+  try{rankData=await api('getLeaderboard',{range:rankRange,from:$('#rfrom').value,to:$('#rto').value});$('#rmsg').hidden=true}catch(err){if(err instanceof AuthError)return;rankData=null;const b=$('#rmsg');b.hidden=false;b.className='note err';b.textContent=err.message}
   renderRank();
 }
 function renderRank(){
+  $('#rcustom').hidden=rankRange!=='custom';
   $('#rranges').innerHTML=RANGES.map(r=>`<button data-rrange="${r[0]}" aria-pressed="${r[0]===rankRange}">${r[1]}</button>`).join('');
   const rows=(rankData&&rankData.rows)||[];
   $('#rTitle').textContent='ترتيب السيلز'+(rankData?' · '+rankData.label:'');
@@ -662,6 +666,7 @@ document.addEventListener('click',async e=>{
     if(t.dataset.pmore){pipeAll[t.dataset.pmore]=!pipeAll[t.dataset.pmore];renderPipe();return}
     if(t.dataset.tab){tab=t.dataset.tab;fmsg('');renderAll();if(tab==='rank')loadRank();return}
     if(t.dataset.rrange){rankRange=t.dataset.rrange;loadRank();return}
+    if(t.id==='rgo'){loadRank();return}
     if(t.dataset.type){ftype=t.dataset.type;renderField();return}
     if(t.dataset.outcome){outcome=outcome===t.dataset.outcome?'':t.dataset.outcome;renderOutcomes();return}
     if(t.dataset.atype){atype=t.dataset.atype;renderAppts();return}
@@ -816,6 +821,7 @@ async function demoApi(fn,a){
     if(rg==='month'){from=new Date(d0.getFullYear(),d0.getMonth(),1).getTime();label='الشهر الحالي';k='month'}
     else if(rg==='prev'){from=new Date(d0.getFullYear(),d0.getMonth()-1,1).getTime();to=new Date(d0.getFullYear(),d0.getMonth(),1).getTime();label='الشهر اللي فات';k='prev'}
     else if(rg==='30'){from=now-30*864e5;label='آخر 30 يوم';k='30'}
+    else if(rg==='custom'){const f1=a[0].from,t1=a[0].to;if(!f1||!t1)throw new Error('اختار تاريخ من وإلى');from=new Date(f1+'T00:00:00').getTime();to=new Date(t1+'T00:00:00').getTime()+864e5;if(to<=from)throw new Error('تاريخ "إلى" لازم يكون بعد "من"');label='من '+f1+' إلى '+t1;k='custom'}
     const rows=D.team.filter(p=>p.role==='sales').map(p=>{
       const vv=D.vs.filter(v=>v.email===p.email&&v.ts>=from&&v.ts<to),aa=D.ap.filter(v=>v.email===p.email&&v.status!=='ملغي'&&v.start>=from&&v.start<to);
       const o={name:p.name,visits:vv.length,minutes:Math.round(vv.reduce((s,v)=>s+(v.min||0),0)),done:vv.filter(v=>v.status==='تمت').length,
