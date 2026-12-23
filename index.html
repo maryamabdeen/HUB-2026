@@ -380,7 +380,7 @@ function renderPipe(){
   const d=pipeData(),mx=Math.max(1,d.total);
   $('#pSummary').innerHTML=d.total?`<div class="seg2" role="img" aria-label="توزيع الشركات على مراحل البايبلاين">${STAGES.map(x=>d.cnt[x.k]?`<i style="width:${d.cnt[x.k]/mx*100}%;background:${x.c}" data-tip="${esc(x.l)}: ${d.cnt[x.k]} (${Math.round(d.cnt[x.k]/mx*100)}%)"></i>`:'').join('')}</div><div class="lg">${STAGES.map(x=>`<span><i class="sw" style="background:${x.c}"></i>${esc(x.l)} <b>${d.cnt[x.k]}</b></span>`).join('')}</div>`:'<p class="mute">مفيش شركات.</p>';
   const over=d.rows.filter(r=>r.over).length,reach=d.total-d.cnt.new,win=d.cnt.bok;
-  $('#pKpi').innerHTML=[['إجمالي الشركات',d.total],['اتزارت (أي مرحلة)',reach+'<small class="mute"> · '+(d.total?Math.round(reach/d.total*100):0)+'%</small>'],['تم الحجز',win+'<small class="mute"> · '+(reach?Math.round(win/reach*100):0)+'% من المتزارة</small>'],['متابعة متأخرة',over]].map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v" style="font-size:1.4rem">${x[1]}</div></div>`).join('');
+  $('#pKpi').innerHTML=[['إجمالي الشركات',d.total],['زيارات',reach+'<small class="mute"> · '+(d.total?Math.round(reach/d.total*100):0)+'%</small>'],['تم الحجز',win+'<small class="mute"> · '+(reach?Math.round(win/reach*100):0)+'% من الزيارة</small>'],['متابعة متأخرة',over]].map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v" style="font-size:1.4rem">${x[1]}</div></div>`).join('');
   $('#pBoard').innerHTML=STAGES.map(x=>{
     let l=d.rows.filter(r=>r.st===x.k);
     l=x.k==='fol'?l.sort((a,b)=>(a.fol||'9').localeCompare(b.fol||'9')):l.sort((a,b)=>b.last-a.last);
