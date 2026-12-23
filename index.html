@@ -51,6 +51,21 @@ select,input[type=text],input[type=search]{font:inherit;color:var(--text);backgr
 .btn.sm{padding:4px 12px;font-size:.8rem}
 .btn.xl{width:100%;padding:16px;font-size:1.15rem;border-radius:14px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.chart{direction:ltr}.chart svg{width:100%;height:auto;display:block}
+.chart text{font-family:var(--font);fill:var(--mute);font-size:11px}
+.seg2{display:flex;gap:2px;height:22px;border-radius:6px;overflow:hidden;margin:6px 0 10px}
+.seg2 i{display:block;height:100%;min-width:3px}
+.lg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.85rem;color:var(--mute)}
+.lg span{display:inline-flex;align-items:center;gap:6px}.lg b{color:var(--text);font-variant-numeric:tabular-nums}
+.sw{width:10px;height:10px;border-radius:3px;display:inline-block}
+details.tv{margin-top:8px;font-size:.85rem;color:var(--mute)}details.tv summary{cursor:pointer}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#0f1a26;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.8rem;max-width:240px}
+.pboard{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(220px,1fr);gap:12px;overflow-x:auto;padding-bottom:8px}
+.pcol{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--c,var(--line));border-radius:12px;padding:10px;min-height:120px}
+.pcol h3{font-size:.95rem;margin:0 0 8px;display:flex;justify-content:space-between;gap:8px}.pcol h3 b{font-variant-numeric:tabular-nums}
+.pcard{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:.85rem}
+.pcard .nm{font-weight:700}.pcard .sub{color:var(--mute);font-size:.78rem}
+.pcard .go{margin-top:6px}
 .chip{font-size:.75rem;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}
 .chip.open{color:var(--warn);border-color:rgba(242,184,75,.5);background:rgba(242,184,75,.1)}
 .chip.none{color:var(--bad);border-color:rgba(239,111,108,.5)}
@@ -116,12 +131,17 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
     <p class="mute" id="loginMsg"></p>
   </div>
 
+  <div id="tip" hidden></div>
   <div id="app" hidden>
   <nav role="tablist" id="nav"></nav>
 
   <section id="home" hidden>
     <div class="kpis" id="kpis"></div>
     <div class="panel" id="kdetail" hidden></div>
+    <div class="grid2">
+      <div class="panel"><h2>زيارات آخر 14 يوم</h2><div id="chDaily" class="chart" role="img" aria-label="رسم أعمدة لعدد الزيارات اليومية آخر 14 يوم"></div><details class="tv"><summary>عرض الأرقام</summary><div class="scroll"><table id="chDailyT"></table></div></details></div>
+      <div class="panel"><h2>نتايج الزيارات (آخر 30 يوم)</h2><div id="chOut"></div><details class="tv"><summary>عرض الأرقام</summary><div class="scroll"><table id="chOutT"></table></div></details></div>
+    </div>
     <div class="grid2">
       <div class="panel"><h2>زيارات آخر 30 يوم لكل سيلز</h2><div id="byPerson"></div></div>
       <div class="panel"><h2>شركات ما اتزارتش من 14 يوم أو أكتر</h2><div class="scroll"><table><thead><tr><th>الشركة</th><th>السيلز</th><th>آخر زيارة</th></tr></thead><tbody id="stale"></tbody></table></div></div>
@@ -172,14 +192,40 @@ input[type=date],input[type=datetime-local]{font:inherit;color:var(--text);backg
       <div id="apick" class="mute" style="margin-bottom:12px"></div>
       <div class="row">
         <label for="awhen">الموعد<input type="datetime-local" id="awhen"></label>
-        <label for="awho" id="awhoWrap" hidden>السيلز<select id="awho"></select></label>
+        <label for="awho" id="awhoWrap" hidden>الموعد لـ<select id="awho"></select></label>
+      </div>
+      <div class="row" id="arepWrap">
+        <label for="arep">تكرار<select id="arep"><option value="">مرة واحدة</option><option value="weekly">كل أسبوع</option><option value="biweekly">كل أسبوعين</option><option value="monthly">كل شهر</option></select></label>
+        <label for="acount" id="acountWrap" hidden>عدد المرات (2 إلى 12)<input type="number" id="acount" min="2" max="12" value="4"></label>
       </div>
       <label for="anote" style="margin-bottom:12px">ملاحظة (اختياري)<input type="text" id="anote" maxlength="300"></label>
       <button class="btn xl" id="asave" disabled>حفظ الموعد</button>
+      <button class="btn ghost" id="aeditCancel" hidden style="margin-top:8px">إلغاء التعديل</button>
       <p class="mute">بيتسجل في Google Calendar مع دعوة وتذكير قبلها بساعة و15 دقيقة، وبيوصلك إيميل الصبح بمواعيد اليوم.</p>
     </div>
-    <div class="panel"><h2 id="aTitle">مواعيدي الجاية</h2><div id="aup"></div></div>
+    <div class="panel"><div class="xbar"><h2 id="aTitle" style="margin:0">مواعيدي الجاية</h2><span class="grow"></span><button class="btn sm ghost" data-exp="csv" data-src="appts">Excel</button><button class="btn sm ghost" data-exp="doc" data-src="appts">Word</button><button class="btn sm ghost" data-exp="pdf" data-src="appts">PDF</button></div><div id="aup"></div></div>
     <div class="panel"><h2>سابقة</h2><div class="scroll"><table><thead><tr><th>الموعد</th><th class="cs-who">السيلز</th><th>الشركة</th><th>النوع</th><th>الحالة</th></tr></thead><tbody id="apast"></tbody></table></div></div>
+  </section>
+
+  <section id="pipe" hidden>
+    <div class="panel">
+      <div class="xbar"><h2 style="margin:0" id="pTitle">البايبلاين</h2><span class="grow"></span><button class="btn sm ghost" data-exp="csv" data-src="pipe">Excel</button><button class="btn sm ghost" data-exp="doc" data-src="pipe">Word</button><button class="btn sm ghost" data-exp="pdf" data-src="pipe">PDF</button></div>
+      <div class="row"><label for="pwho" id="pwhoWrap" hidden>السيلز<select id="pwho"></select></label></div>
+      <div id="pSummary"></div>
+      <div class="kpis" id="pKpi" style="margin:12px 0 0"></div>
+      <p class="mute" style="margin:10px 0 0">المرحلة = نتيجة آخر زيارة اتسجلت لها نتيجة. شركة اتزارت من غير نتيجة بتفضل "اتزارت".</p>
+    </div>
+    <div class="pboard" id="pBoard"></div>
+  </section>
+
+  <section id="rank" hidden>
+    <div class="panel">
+      <div class="xbar"><h2 style="margin:0" id="rTitle">ترتيب السيلز</h2><span class="grow"></span><button class="btn sm ghost" data-exp="csv" data-src="rank">Excel</button><button class="btn sm ghost" data-exp="doc" data-src="rank">Word</button><button class="btn sm ghost" data-exp="pdf" data-src="rank">PDF</button></div>
+      <div class="seg" id="rranges"></div>
+      <div class="note" id="rmsg" hidden></div>
+      <div class="scroll"><table><thead><tr><th>#</th><th>السيلز</th><th>زيارات</th><th>ساعات</th><th>شركات</th><th>مهتم</th><th>متابعة</th><th>حجز</th><th>مش مهتم</th><th>مواعيد</th><th>تمت</th><th>فاتت</th><th>الالتزام</th></tr></thead><tbody id="rbody"></tbody></table></div>
+      <p class="mute" id="rnote">الالتزام = المواعيد اللي اتعملت ÷ (اللي اتعملت + اللي فاتت).</p>
+    </div>
   </section>
 
   <section id="companies" hidden>
@@ -219,7 +265,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const norm=s=>{const k=String(s||'').toLowerCase().replace(/\s+/g,' ').trim();return k==='taghreed anwar'?'taghred anwar':k};
 const ROLES={admin:'أدمن',director:'دايركتور',cco:'CCO',owner:'رئيس مجلس الإدارة',manager:'مدير',sales:'سيلز'};
 let TOKEN=null,ME=null,TEAM=[],TYPES=[],OUTCOMES=[],companies=[],visits=[],appts=[],openV=null,clockOff=0;
-let apptPick=null,atype=null,outcome='',linkedAppt=null;
+let apptPick=null,atype=null,outcome='',linkedAppt=null,apptEdit=null,rankRange='week',rankData=null;
 let LIVE=false,kpiSel=null,tab='home',editing=null,picked=null,ftype=null,shown=100,busy=false,pollId=null;
 let VIEW='',RAW=null;
 const EFF=()=>{if(!ME||ME.role!=='admin'||!VIEW)return ME;if(VIEW==='director')return Object.assign({},ME,{role:'director'});if(VIEW.startsWith('m:'))return {email:'',name:VIEW.slice(2),role:'manager'};return {email:'',name:VIEW.slice(2),role:'sales'}};
@@ -275,7 +321,9 @@ function fmsg(t,cls){const b=$('#fmsg');b.hidden=!t;b.className='note'+(cls?' '+
 
 /* ---------- Render ---------- */
 function renderNav(){
-  const t=[['home','نظرة عامة'],['field','الزيارات'],['appts',seesAll()?'المواعيد':'مواعيدي'],['companies','الشركات']];
+  const t=[['home','نظرة عامة'],['field','الزيارات'],['appts',seesAll()?'المواعيد':'مواعيدي'],['pipe','البايبلاين']];
+  if(seesAll())t.push(['rank','الترتيب']);
+  t.push(['companies','الشركات']);
   if(isAdmin())t.push(['admin','الإدارة']);
   $('#nav').innerHTML=t.map(x=>`<button role="tab" data-tab="${x[0]}" aria-selected="${x[0]===tab}">${x[1]}</button>`).join('');
   document.querySelectorAll('#app section').forEach(s=>s.hidden=s.id!==tab);
@@ -299,7 +347,74 @@ function kpiList(){
   }
   return k;
 }
-function renderHome(){
+/* ---------- Charts & Pipeline ---------- */
+const STAGES=[
+ {k:'new',l:'جديدة',c:'#6b7f95',d:'ما اتزارتش لسه'},
+ {k:'vis',l:'اتزارت',c:'#338ced',d:'اتزارت من غير نتيجة'},
+ {k:'int',l:'مهتم',c:'#00a888',d:'آخر نتيجة: مهتم'},
+ {k:'fol',l:'محتاج متابعة',c:'#d28e05',d:'آخر نتيجة: محتاج متابعة'},
+ {k:'bok',l:'تم الحجز',c:'#0aac23',d:'آخر نتيجة: تم الحجز'},
+ {k:'no',l:'مش مهتم',c:'#eb6263',d:'آخر نتيجة: مش مهتم'}];
+const OUT2STAGE={'مهتم':'int','محتاج متابعة':'fol','تم الحجز':'bok','مش مهتم':'no'};
+let pipeWho='',pipeAll={};
+const dkey=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())};
+function pipeData(){
+  const by={};visits.forEach(v=>{(by[v.companyId]=by[v.companyId]||[]).push(v)});
+  const today=dkey(nowMs());
+  let cs=companies;if(pipeWho)cs=cs.filter(c=>c.sales.some(q=>norm(q)===norm(pipeWho)));
+  const rows=cs.map(c=>{
+    const vs=(by[c.id]||[]).slice().sort((a,b)=>b.ts-a.ts),last=vs[0],lo=vs.find(v=>OUT2STAGE[v.outcome]);
+    const st=!vs.length?'new':lo?OUT2STAGE[lo.outcome]:'vis';
+    const fol=st==='fol'&&lo&&lo.follow?String(lo.follow).slice(0,10):'';
+    return {c,st,last:last?last.ts:0,fol,over:!!fol&&fol<today};
+  });
+  const cnt={};STAGES.forEach(x=>cnt[x.k]=0);rows.forEach(r=>cnt[r.st]++);
+  return {rows,cnt,total:rows.length};
+}
+function renderPipe(){
+  const sec=$('#pipe');if(!sec||sec.hidden&&tab!=='pipe')return;
+  const w=$('#pwhoWrap');w.hidden=!seesAll();
+  if(seesAll()){const names=TEAM.filter(p=>p.role==='sales').map(p=>p.name),sig=names.join('|'),sel=$('#pwho');
+    if(sel.dataset.sig!==sig){sel.innerHTML='<option value="">الكل</option>'+names.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('');sel.dataset.sig=sig}
+    sel.value=pipeWho}else pipeWho='';
+  const d=pipeData(),mx=Math.max(1,d.total);
+  $('#pSummary').innerHTML=d.total?`<div class="seg2" role="img" aria-label="توزيع الشركات على مراحل البايبلاين">${STAGES.map(x=>d.cnt[x.k]?`<i style="width:${d.cnt[x.k]/mx*100}%;background:${x.c}" data-tip="${esc(x.l)}: ${d.cnt[x.k]} (${Math.round(d.cnt[x.k]/mx*100)}%)"></i>`:'').join('')}</div><div class="lg">${STAGES.map(x=>`<span><i class="sw" style="background:${x.c}"></i>${esc(x.l)} <b>${d.cnt[x.k]}</b></span>`).join('')}</div>`:'<p class="mute">مفيش شركات.</p>';
+  const over=d.rows.filter(r=>r.over).length,reach=d.total-d.cnt.new,win=d.cnt.bok;
+  $('#pKpi').innerHTML=[['إجمالي الشركات',d.total],['اتزارت (أي مرحلة)',reach+'<small class="mute"> · '+(d.total?Math.round(reach/d.total*100):0)+'%</small>'],['تم الحجز',win+'<small class="mute"> · '+(reach?Math.round(win/reach*100):0)+'% من المتزارة</small>'],['متابعة متأخرة',over]].map(x=>`<div class="kpi"><div class="l">${x[0]}</div><div class="v" style="font-size:1.4rem">${x[1]}</div></div>`).join('');
+  $('#pBoard').innerHTML=STAGES.map(x=>{
+    let l=d.rows.filter(r=>r.st===x.k);
+    l=x.k==='fol'?l.sort((a,b)=>(a.fol||'9').localeCompare(b.fol||'9')):l.sort((a,b)=>b.last-a.last);
+    const lim=pipeAll[x.k]?l.length:8,more=l.length-lim;
+    return `<div class="pcol" style="--c:${x.c}"><h3><span>${esc(x.l)}</span><b>${l.length}</b></h3>${l.slice(0,lim).map(r=>`<div class="pcard"><div class="nm">${esc(r.c.name)}</div><div class="sub">${esc(r.c.open?'مفتوحة':(r.c.sales.join('، ')||'بدون سيلز'))}</div>${r.last?`<div class="sub">آخر زيارة: ${daysAgo(r.last)<1?'النهارده':daysAgo(r.last)+' يوم'}</div>`:''}${r.fol?`<div class="sub" style="color:${r.over?'var(--bad)':'var(--warn)'}">${r.over?'⚠ متابعة متأخرة: ':'متابعة: '}${esc(r.fol)}</div>`:''}</div>`).join('')||'<p class="mute">فاضي.</p>'}${more>0?`<button class="btn sm ghost" data-pmore="${x.k}">عرض الباقي (${more})</button>`:(pipeAll[x.k]&&l.length>8?`<button class="btn sm ghost" data-pmore="${x.k}">عرض أقل</button>`:'')}</div>`}).join('');
+}
+function pipeExport(){const d=pipeData(),nm={};STAGES.forEach(x=>nm[x.k]=x.l);
+  return {head:['الشركة','السيلز','المرحلة','آخر زيارة','موعد المتابعة'],rows:d.rows.sort((a,b)=>STAGES.findIndex(x=>x.k===a.st)-STAGES.findIndex(x=>x.k===b.st)).map(r=>[r.c.name,r.c.open?'مفتوحة':r.c.sales.join('، '),nm[r.st],r.last?isoDT(r.last):'',r.fol])};
+}
+function tipShow(e){const t=e.target.closest&&e.target.closest('[data-tip]'),b=$('#tip');if(!t){b.hidden=true;return}
+  b.textContent=t.getAttribute('data-tip');b.hidden=false;const w=b.offsetWidth;b.style.left=Math.max(4,Math.min(innerWidth-w-4,e.clientX-w/2))+'px';b.style.top=Math.max(4,e.clientY-b.offsetHeight-12)+'px'}
+function tableOf(head,rows){return '<thead><tr>'+head.map(h=>`<th>${esc(h)}</th>`).join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>`<td>${esc(c)}</td>`).join('')+'</tr>').join('')+'</tbody>'}
+function renderCharts(){
+  const now=nowMs(),days=[];
+  for(let i=13;i>=0;i--)days.push(dkey(now-i*864e5));
+  const cnt={},cnt2={};days.forEach(k=>{cnt[k]=0;cnt2[k]=0});
+  visits.forEach(v=>{const k=dkey(v.ts);if(k in cnt)cnt[k]++});
+  appts.forEach(a=>{if(a.status==='ملغي')return;const k=dkey(a.start);if(k in cnt2)cnt2[k]++});
+  const vals=days.map(k=>cnt[k]),mx=Math.max(1,...vals),W=640,H=190,L=28,B=26,T=10,pw=(W-L)/days.length,bw=Math.min(26,pw*.55);
+  const ticks=[0,Math.ceil(mx/2),mx].filter((x,i,a)=>a.indexOf(x)===i);
+  let g=ticks.map(t=>{const y=T+(H-T-B)*(1-t/mx);return `<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="#35495f" stroke-width="1"/><text x="${L-6}" y="${y+4}" text-anchor="end">${t}</text>`}).join('');
+  days.forEach((k,i)=>{const x=L+pw*i+(pw-bw)/2,h=(H-T-B)*vals[i]/mx,y=H-B-h,d=new Date(k+'T12:00:00');
+    const tip=d.toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'short'})+' — زيارات: '+vals[i]+' · مواعيد: '+cnt2[k];
+    g+=`<rect x="${L+pw*i}" y="${T}" width="${pw}" height="${H-T-B}" fill="transparent" data-tip="${esc(tip)}"/>`;
+    if(vals[i])g+=`<path d="M${x},${H-B}V${y+4}Q${x},${y} ${x+4},${y}H${x+bw-4}Q${x+bw},${y} ${x+bw},${y+4}V${H-B}Z" fill="#338ced" pointer-events="none"/>`;
+    if(i%2===(days.length-1)%2||i===days.length-1)g+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${d.getDate()}/${d.getMonth()+1}</text>`});
+  $('#chDaily').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${g}</svg>`;
+  $('#chDailyT').innerHTML=tableOf(['اليوم','زيارات','مواعيد'],days.map(k=>[k,cnt[k],cnt2[k]]));
+  const v30=visits.filter(v=>now-v.ts<30*864e5),oc={};v30.forEach(v=>{const k=OUT2STAGE[v.outcome]?v.outcome:'بدون نتيجة';oc[k]=(oc[k]||0)+1});
+  const col={'مهتم':'#00a888','محتاج متابعة':'#d28e05','تم الحجز':'#0aac23','مش مهتم':'#eb6263','بدون نتيجة':'#6b7f95'},order=['تم الحجز','مهتم','محتاج متابعة','مش مهتم','بدون نتيجة'],tot=v30.length;
+  $('#chOut').innerHTML=tot?`<div class="seg2" role="img" aria-label="توزيع نتايج الزيارات">${order.filter(k=>oc[k]).map(k=>`<i style="width:${oc[k]/tot*100}%;background:${col[k]}" data-tip="${k}: ${oc[k]} (${Math.round(oc[k]/tot*100)}%)"></i>`).join('')}</div><div class="lg">${order.map(k=>`<span><i class="sw" style="background:${col[k]}"></i>${k} <b>${oc[k]||0}</b></span>`).join('')}</div>`:'<p class="mute">مفيش زيارات في آخر 30 يوم.</p>';
+  $('#chOutT').innerHTML=tableOf(['النتيجة','عدد','نسبة'],order.map(k=>[k,oc[k]||0,tot?Math.round((oc[k]||0)/tot*100)+'%':'0%']));
+}
+function renderHome(){renderCharts();
   const now=nowMs(),lv=lastVisit();
   const v30=visits.filter(v=>now-v.ts<30*864e5);
   const ks=kpiList();
@@ -350,7 +465,7 @@ function visitsExport(list,all){
   return {head,rows};
 }
 function apptsExport(list,all){
-  return {head:['الموعد'].concat(all?['السيلز']:[],['الشركة','النوع','الحالة','ملاحظة']),rows:list.map(a=>[isoDT(a.start)].concat(all?[a.name]:[],[a.companyName,a.type,a.status,a.note]))};
+  return {head:['الموعد'].concat(all?['السيلز']:[],['الشركة','النوع','الحالة','متكرر','ملاحظة']),rows:list.map(a=>[isoDT(a.start)].concat(all?[a.name]:[],[a.companyName,a.type,a.status,a.series?'نعم':'',a.note]))};
 }
 function companiesExport(list){
   const lv=lastVisit();
@@ -358,6 +473,9 @@ function companiesExport(list){
 }
 function currentExport(src){
   if(src==='visits'){const l=filteredVisits();return Object.assign({title:'تقرير الزيارات',file:'visits'},visitsExport(l,seesAll()))}
+  if(src==='appts')return Object.assign({title:'تقرير المواعيد',file:'appointments'},apptsExport(appts.slice().sort((x,y)=>y.start-x.start),seesAll()));
+  if(src==='pipe')return Object.assign({title:'البايبلاين'+(pipeWho?' - '+pipeWho:''),file:'pipeline'},pipeExport());
+  if(src==='rank'){if(!rankData)return null;return Object.assign({title:'ترتيب السيلز - '+rankData.label,file:'ranking'},rankExport())}
   const k=kpiList().find(x=>x.key===kpiSel);if(!k)return null;
   const d=k.kind==='visits'?visitsExport(k.items,seesAll()):k.kind==='appts'?apptsExport(k.items,seesAll()):companiesExport(k.items);
   return Object.assign({title:k.label,file:'report-'+k.key},d);
@@ -427,7 +545,8 @@ function apptChip(a){
 function apptCard(a,all){
   const mine=!previewing()&&ME&&a.email===ME.email,sameDay=new Date(a.start).toDateString()===new Date(nowMs()).toDateString();
   const canGo=mine&&!openV&&companies.some(c=>c.id===a.companyId)&&a.start-nowMs()<12*36e5;
-  return `<div class="appt${sameDay?' today':''}"><div><div class="t">${fmtDate(a.start)}${apptChip(a)}</div><div><b>${esc(a.companyName)}</b> · ${esc(a.type)}${all?' · '+esc(a.name):''}</div>${a.note?`<div class="mute">${esc(a.note)}</div>`:''}</div><div class="a">${canGo?`<button class="btn sm" data-astart="${esc(a.id)}">ابدأ Check-in</button>`:''}${(mine||(!previewing()&&['admin','director','cco','owner'].includes(ME.role)))?`<button class="btn sm ghost" data-acancel="${esc(a.id)}">إلغاء</button>`:''}</div></div>`;
+  const canTouch=mine||(!previewing()&&['admin','director','cco','owner','manager'].includes(ME.role));
+  return `<div class="appt${sameDay?' today':''}"><div><div class="t">${fmtDate(a.start)}${apptChip(a)}${a.series?' <span class="chip">متكرر</span>':''}</div><div><b>${esc(a.companyName)}</b> · ${esc(a.type)}${all?' · '+esc(a.name):''}</div>${a.note?`<div class="mute">${esc(a.note)}</div>`:''}</div><div class="a">${canGo?`<button class="btn sm" data-astart="${esc(a.id)}">ابدأ Check-in</button>`:''}${canTouch?`<button class="btn sm ghost" data-aedit="${esc(a.id)}">تعديل</button><button class="btn sm ghost" data-acancel="${esc(a.id)}">إلغاء</button>`:''}</div></div>`;
 }
 function renderAppts(){
   const all=seesAll(),now=nowMs();
@@ -435,11 +554,15 @@ function renderAppts(){
   document.querySelectorAll('#appts .cs-who').forEach(x=>x.hidden=!all);
   if(!atype)atype=TYPES[1]||TYPES[0];
   $('#atypes').innerHTML=TYPES.map(t=>`<button data-atype="${esc(t)}" aria-pressed="${t===atype}">${esc(t)}</button>`).join('');
-  $('#apick').textContent=apptPick?('الشركة المختارة: '+apptPick.name):'';
-  $('#asave').disabled=!apptPick||!$('#awhen').value||busy;
-  const wsel=$('#awho');$('#awhoWrap').hidden=!all;
+  const ed=!!apptEdit;
+  $('#apick').textContent=ed?('تعديل موعد: '+apptEdit.companyName+(all?' · '+apptEdit.name:'')):(apptPick?('الشركة المختارة: '+apptPick.name):'');
+  $('#asave').disabled=(ed?false:!apptPick)||!$('#awhen').value||busy;
+  $('#asave').textContent=ed?'حفظ التعديل':'حفظ الموعد';
+  $('#aeditCancel').hidden=!ed;$('#arepWrap').hidden=ed;$('#aq').closest('label').hidden=ed;$('#alist').hidden=ed;
+  $('#acountWrap').hidden=!$('#arep').value;
+  const wsel=$('#awho');$('#awhoWrap').hidden=!all||ed;
   if(all){const sales=TEAM.filter(p=>p.role==='sales'&&p.email);const sig=sales.map(p=>p.email).join('|');
-    if(wsel.dataset.sig!==sig){const cur=wsel.value;wsel.innerHTML=sales.map(p=>`<option value="${esc(p.email)}">${esc(p.name)}</option>`).join('');wsel.dataset.sig=sig;if(sales.some(p=>p.email===cur))wsel.value=cur}}
+    if(wsel.dataset.sig!==sig){const cur=wsel.value;wsel.innerHTML='<option value="">أنا (موعدي أنا)</option>'+sales.map(p=>`<option value="${esc(p.email)}">${esc(p.name)}</option>`).join('');wsel.dataset.sig=sig;wsel.value=sales.some(p=>p.email===cur)?cur:''}}
   const up=appts.filter(a=>a.status==='مجدول'&&a.start>=now-2*36e5).sort((x,y)=>x.start-y.start);
   const past=appts.filter(a=>!(a.status==='مجدول'&&a.start>=now-2*36e5)).sort((x,y)=>y.start-x.start).slice(0,100);
   $('#aup').innerHTML=up.map(a=>apptCard(a,all)).join('')||'<p class="mute">مفيش مواعيد جاية.</p>';
@@ -449,6 +572,23 @@ function renderOutcomes(){
   $('#foutcomes').innerHTML=OUTCOMES.map(o=>`<button data-outcome="${esc(o)}" aria-pressed="${o===outcome}">${esc(o)}</button>`).join('');
   const w=$('#ffollowWrap');w.hidden=outcome!=='محتاج متابعة';
   if(!w.hidden&&!$('#ffollow').value){const d=new Date(nowMs()+3*864e5);d.setHours(11,0,0,0);$('#ffollow').value=dtLocal(d.getTime())}
+}
+const RANGES=[['week','آخر 7 أيام'],['month','الشهر الحالي'],['prev','الشهر اللي فات'],['30','آخر 30 يوم']];
+async function loadRank(){
+  renderRank();
+  try{rankData=await api('getLeaderboard',{range:rankRange});$('#rmsg').hidden=true}catch(err){if(err instanceof AuthError)return;rankData=null;const b=$('#rmsg');b.hidden=false;b.className='note err';b.textContent=err.message}
+  renderRank();
+}
+function renderRank(){
+  $('#rranges').innerHTML=RANGES.map(r=>`<button data-rrange="${r[0]}" aria-pressed="${r[0]===rankRange}">${r[1]}</button>`).join('');
+  const rows=(rankData&&rankData.rows)||[];
+  $('#rTitle').textContent='ترتيب السيلز'+(rankData?' · '+rankData.label:'');
+  $('#rbody').innerHTML=rows.map((x,i)=>`<tr><td data-l="#">${i+1}</td><td data-l="السيلز"><b>${esc(x.name)}</b></td><td data-l="زيارات">${x.visits}</td><td data-l="ساعات">${(x.minutes/60).toFixed(1)}</td><td data-l="شركات">${x.companies}</td><td data-l="مهتم">${x.interested}</td><td data-l="متابعة">${x.follow}</td><td data-l="حجز">${x.booked}</td><td data-l="مش مهتم">${x.no}</td><td data-l="مواعيد">${x.sched}</td><td data-l="تمت">${x.attended}</td><td data-l="فاتت">${x.missed}</td><td data-l="الالتزام">${x.rate==null?'-':x.rate+'%'}</td></tr>`).join('')||`<tr><td colspan="13" class="mute">${rankData?'مفيش بيانات.':'بحمّل...'}</td></tr>`;
+  $('#rnote').textContent='الالتزام = المواعيد اللي اتعملت ÷ (اللي اتعملت + اللي فاتت).'+(previewing()?' (في المعاينة بيظهر ترتيب الكل.)':'');
+}
+function rankExport(){
+  const rows=(rankData&&rankData.rows)||[];
+  return {head:['#','السيلز','زيارات','ساعات','شركات','مهتم','متابعة','حجز','مش مهتم','مواعيد','تمت','فاتت','الالتزام %'],rows:rows.map((x,i)=>[i+1,x.name,x.visits,(x.minutes/60).toFixed(1),x.companies,x.interested,x.follow,x.booked,x.no,x.sched,x.attended,x.missed,x.rate==null?'':x.rate])};
 }
 function amsg(t,cls){const b=$('#amsg');b.hidden=!t;b.className='note'+(cls?' '+cls:'');b.textContent=t||''}
 function renderCompanies(){
@@ -481,7 +621,7 @@ function renderAll(){
   if(ME.role==='admin'){const sales=TEAM.filter(p=>p.role==='sales').map(p=>p.name),mgrs=TEAM.filter(p=>p.role==='manager').map(p=>p.name),sig=mgrs.join('|')+'#'+sales.join('|'),sel=$('#viewas');
     if(sel.dataset.sig!==sig){sel.innerHTML='<option value="">أنا (أدمن)</option><option value="director">دايركتور</option>'+mgrs.map(n=>`<option value="m:${esc(n)}">مدير: ${esc(n)}</option>`).join('')+sales.map(n=>`<option value="s:${esc(n)}">سيلز: ${esc(n)}</option>`).join('');sel.dataset.sig=sig}
     sel.value=VIEW;$('#viewNote').hidden=!VIEW}
-  renderHome();renderField();renderOutcomes();renderAppts();renderCompanies();renderEditor();renderAdmin();
+  renderHome();renderPipe();renderField();renderOutcomes();renderAppts();renderCompanies();renderEditor();renderAdmin();
 }
 async function load(){
   try{const d=await api('getData');RAW={companies:d.companies,visits:d.visits,appts:d.appts||[],open:d.open};applyView();clockOff=d.serverNow-Date.now();renderAll()}catch(e){showErr(e)}
@@ -515,25 +655,43 @@ document.addEventListener('click',async e=>{
   const t=e.target.closest('button,input');if(!t)return;
   try{
     if(t.dataset.demo){demoRole(t.dataset.demo);return}
-    if(previewing()&&(['fin','fout','asave','esave'].includes(t.id)||t.dataset.astart||t.dataset.acancel||t.dataset.edit)){fmsg('وضع معاينة: الإجراء ده متوقف. ارجعي لـ "أنا (أدمن)".','err');amsg('وضع معاينة: الإجراء ده متوقف. ارجعي لـ "أنا (أدمن)".','err');return}
+    if(previewing()&&(['fin','fout','asave','esave'].includes(t.id)||t.dataset.astart||t.dataset.acancel||t.dataset.aedit||t.dataset.edit)){fmsg('وضع معاينة: الإجراء ده متوقف. ارجعي لـ "أنا (أدمن)".','err');amsg('وضع معاينة: الإجراء ده متوقف. ارجعي لـ "أنا (أدمن)".','err');return}
     if(t.dataset.kpi){kpiSel=kpiSel===t.dataset.kpi?null:t.dataset.kpi;renderHome();if(kpiSel)$('#kdetail').scrollIntoView({behavior:'smooth',block:'nearest'});return}
     if(t.dataset.kpiClose){kpiSel=null;renderHome();return}
     if(t.dataset.exp){doExport(t.dataset.exp,t.dataset.src);return}
-    if(t.dataset.tab){tab=t.dataset.tab;fmsg('');renderAll();return}
+    if(t.dataset.pmore){pipeAll[t.dataset.pmore]=!pipeAll[t.dataset.pmore];renderPipe();return}
+    if(t.dataset.tab){tab=t.dataset.tab;fmsg('');renderAll();if(tab==='rank')loadRank();return}
+    if(t.dataset.rrange){rankRange=t.dataset.rrange;loadRank();return}
     if(t.dataset.type){ftype=t.dataset.type;renderField();return}
     if(t.dataset.outcome){outcome=outcome===t.dataset.outcome?'':t.dataset.outcome;renderOutcomes();return}
     if(t.dataset.atype){atype=t.dataset.atype;renderAppts();return}
     if(t.dataset.apick){apptPick=companies.find(x=>x.id===t.dataset.apick);$('#aq').value=apptPick.name;$('#alist').innerHTML='';renderAppts();return}
     if(t.dataset.astart){const a=appts.find(x=>x.id===t.dataset.astart);const c=a&&companies.find(x=>x.id===a.companyId);
       if(c){picked=c;ftype=TYPES.includes(a.type)?a.type:ftype;linkedAppt=a;$('#fq').value=c.name;$('#flist').innerHTML='';tab='field';fmsg('الموعد جاهز. Check-in أول الوصول.','good');renderAll()}return}
-    if(t.dataset.acancel){if(!confirm('إلغاء الموعد؟'))return;t.disabled=true;await api('cancelAppointment',t.dataset.acancel);amsg('اتلغى الموعد.','good');await load();return}
+    if(t.dataset.aedit){const a=appts.find(x=>x.id===t.dataset.aedit);if(!a)return;
+      apptEdit=a;atype=TYPES.includes(a.type)?a.type:atype;$('#awhen').value=dtLocal(a.start);$('#anote').value=a.note||'';amsg('');renderAppts();$('#appts').scrollIntoView({behavior:'smooth',block:'start'});return}
+    if(t.id==='aeditCancel'){apptEdit=null;$('#awhen').value='';$('#anote').value='';amsg('');renderAppts();return}
+    if(t.dataset.acancel){const a=appts.find(x=>x.id===t.dataset.acancel);let all=false;
+      if(a&&a.series&&appts.filter(x=>x.series===a.series&&x.status==='مجدول'&&x.start>=nowMs()-2*36e5).length>1)all=confirm('الموعد ده ضمن سلسلة متكررة.\nموافق = إلغاء كل المواعيد الجاية في السلسلة\nإلغاء = إلغاء الموعد ده بس');
+      if(!confirm(all?'تأكيد إلغاء كل مواعيد السلسلة الجاية؟':'تأكيد إلغاء الموعد؟'))return;
+      t.disabled=true;const r=await api('cancelAppointment',t.dataset.acancel,all);amsg(r&&r.cancelled>1?'اتلغت '+r.cancelled+' مواعيد.':'اتلغى الموعد.','good');await load();return}
     if(t.id==='asave'){
-      if(!apptPick||busy)return;const ms=new Date($('#awhen').value).getTime();
+      if((!apptEdit&&!apptPick)||busy)return;const ms=new Date($('#awhen').value).getTime();
       if(!isFinite(ms)||ms<Date.now()){amsg('لازم وقت جاي.','err');return}
       busy=true;t.disabled=true;
-      try{const r=await api('addAppointment',{companyId:apptPick.id,type:atype,startMs:ms,note:$('#anote').value.trim(),email:seesAll()?$('#awho').value:''});
-        amsg(r.calendar?'اتحفظ الموعد واتضاف للكالندر مع تذكير.':'اتحفظ الموعد. (الكالندر مش متاح دلوقتي، هيوصلك إيميل الصبح.)','good');
-        apptPick=null;$('#aq').value='';$('#awhen').value='';$('#anote').value='';
+      try{
+        const call=async(fn,pl)=>{try{return await api(fn,pl)}catch(err){
+          if(/^تعارض/.test(err.message)&&confirm(err.message+'\nتكملي برضو؟'))return await api(fn,Object.assign({},pl,{force:true}));throw err}};
+        if(apptEdit){
+          const r=await call('updateAppointment',{id:apptEdit.id,startMs:ms,type:atype,note:$('#anote').value.trim()});
+          amsg(r.calendar?'اتعدل الموعد واتحدث في الكالندر.':'اتعدل الموعد. (الكالندر مش متاح دلوقتي.)','good');
+          apptEdit=null;$('#awhen').value='';$('#anote').value='';
+        }else{
+          const rep=$('#arep').value,cnt=Math.max(2,Math.min(12,Math.floor(Number($('#acount').value))||4));
+          const r=await call('addAppointment',{companyId:apptPick.id,type:atype,startMs:ms,note:$('#anote').value.trim(),email:seesAll()?$('#awho').value:'',repeat:rep,count:cnt});
+          amsg((r.created>1?'اتحفظ '+r.created+' مواعيد متكررة. ':'اتحفظ الموعد. ')+(r.calendar?'واتضافوا للكالندر مع تذكير.':'(الكالندر مش متاح دلوقتي، هيوصلك إيميل الصبح.)'),'good');
+          apptPick=null;$('#aq').value='';$('#awhen').value='';$('#anote').value='';$('#arep').value='';
+        }
       }catch(err){amsg(err.message,'err')}
       busy=false;await load();return}
     if(t.id==='more'){shown+=100;renderCompanies();return}
@@ -566,7 +724,8 @@ document.addEventListener('click',async e=>{
       busy=false;t.disabled=false;await load();return}
   }catch(err){showErr(err);if(t.disabled)t.disabled=false;busy=false}
 });
-document.addEventListener('change',e=>{if(e.target.id==='awhen')renderAppts();if(e.target.id==='viewas'){VIEW=e.target.value;kpiSel=null;picked=null;apptPick=null;editing=null;tab='home';applyView();renderAll()}});
+document.addEventListener('mousemove',tipShow);document.addEventListener('scroll',()=>{$('#tip').hidden=true},true);
+document.addEventListener('change',e=>{if(e.target.id==='pwho'){pipeWho=e.target.value;renderPipe();return}if(e.target.id==='awhen'||e.target.id==='arep')renderAppts();if(e.target.id==='viewas'){VIEW=e.target.value;kpiSel=null;picked=null;apptPick=null;editing=null;tab='home';applyView();renderAll()}});
 document.addEventListener('input',e=>{
   if(e.target.id==='cs'||e.target.id==='cf'){shown=100;renderCompanies()}
   if(e.target.id==='vfrom'||e.target.id==='vto'||e.target.id==='vwho')renderField();
@@ -623,17 +782,47 @@ async function demoApi(fn,a){
     o.outcome=D.OUT.includes(p.outcome)?p.outcome:'';let fu=false;
     if(o.outcome==='محتاج متابعة'&&p.followUpMs>Date.now()){const d=new Date(p.followUpMs);o.follow=d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());D.ap.push({id:'a'+Date.now(),email:m.email,name:m.name,companyId:o.companyId,companyName:o.companyName,type:'زيارة عميل',start:p.followUpMs,note:'متابعة',status:'مجدول',source:'متابعة'});fu=true}
     return {minutes:o.min,follow:fu,calendar:true}}
+  const fmtC=ms=>{const d=new Date(ms);return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate())+' '+pad2(d.getHours())+':'+pad2(d.getMinutes())};
+  const confl=(email,starts,ex)=>D.ap.filter(x=>x.id!==ex&&x.email===email&&x.status==='مجدول'&&starts.some(t=>Math.abs(x.start-t)<36e5));
+  const cfErr=h=>new Error('تعارض: عند نفس الشخص '+(h.length>1?h.length+' مواعيد':'موعد')+' في نفس الوقت تقريباً ('+h.slice(0,3).map(x=>fmtC(x.start)+' '+x.companyName).join('، ')+')');
   if(fn==='addAppointment'){
     const p=a[0],c=D.co.find(x=>x.id===p.companyId);if(!c)throw new Error('الشركة غير موجودة');
     const tgt=all&&p.email?D.team.find(x=>x.email===p.email):m;if(!tgt)throw new Error('السيلز غير مسجل');
     if(tgt.role==='sales'&&!(c.open||c.sales.some(s=>norm(s)===norm(tgt.name))))throw new Error('الشركة دي مش ضمن الشركات');
-    if(!(p.startMs>Date.now()-6e5))throw new Error('الموعد لازم يكون وقت جاي (خلال سنة)');
-    if(D.ap.some(x=>x.email===tgt.email&&x.status==='مجدول'&&x.companyId===c.id&&x.start===p.startMs))throw new Error('الموعد ده متسجل قبل كده');
-    D.ap.push({id:'a'+Date.now(),email:tgt.email,name:tgt.name,companyId:c.id,companyName:c.name,type:D.types.includes(p.type)?p.type:D.types[1],start:p.startMs,note:p.note||'',status:'مجدول',source:'يدوي'});return {calendar:true}}
+    const starts=[p.startMs],R={weekly:[7,0],biweekly:[14,0],monthly:[0,1]}[p.repeat];
+    if(R){const n=Math.max(2,Math.min(12,Math.floor(Number(p.count))||4));for(let k=1;k<n;k++){const d=new Date(p.startMs);if(R[1])d.setMonth(d.getMonth()+k*R[1]);else d.setDate(d.getDate()+k*R[0]);starts.push(d.getTime())}}
+    if(starts.some(t=>!(t>Date.now()-6e5&&t<Date.now()+365*864e5)))throw new Error('الموعد لازم يكون وقت جاي (خلال سنة)');
+    if(D.ap.some(x=>x.email===tgt.email&&x.status==='مجدول'&&x.companyId===c.id&&starts.includes(x.start)))throw new Error('الموعد ده متسجل قبل كده');
+    const h=confl(tgt.email,starts,'');if(h.length&&!p.force)throw cfErr(h);
+    const ser=starts.length>1?'sr'+Date.now():'';
+    starts.forEach((t,k)=>D.ap.push({id:'a'+Date.now()+'_'+k,email:tgt.email,name:tgt.name,companyId:c.id,companyName:c.name,type:D.types.includes(p.type)?p.type:D.types[1],start:t,note:p.note||'',status:'مجدول',source:ser?'متكرر':'يدوي',series:ser}));
+    return {calendar:true,created:starts.length}}
+  if(fn==='updateAppointment'){
+    const p=a[0],x=D.ap.find(z=>z.id===p.id);if(!x)throw new Error('الموعد غير موجود');
+    if(x.email!==m.email&&!all)throw new Error('غير مسموح');if(x.status!=='مجدول')throw new Error('الموعد مش مجدول');
+    if(!(p.startMs>Date.now()-6e5&&p.startMs<Date.now()+365*864e5))throw new Error('الموعد لازم يكون وقت جاي (خلال سنة)');
+    if(D.ap.some(z=>z.id!==x.id&&z.email===x.email&&z.status==='مجدول'&&z.companyId===x.companyId&&z.start===p.startMs))throw new Error('الموعد ده متسجل قبل كده');
+    const h=confl(x.email,[p.startMs],x.id);if(h.length&&!p.force)throw cfErr(h);
+    x.start=p.startMs;if(D.types.includes(p.type))x.type=p.type;x.note=p.note==null?x.note:p.note;return {calendar:true}}
   if(fn==='cancelAppointment'){
     const x=D.ap.find(z=>z.id===a[0]);if(!x)throw new Error('الموعد غير موجود');
     if(x.email!==m.email&&m.role!=='admin'&&m.role!=='director')throw new Error('غير مسموح');
-    if(x.status!=='مجدول')throw new Error('الموعد مش مجدول');x.status='ملغي';return true}
+    if(x.status!=='مجدول')throw new Error('الموعد مش مجدول');
+    const list=a[1]&&x.series?D.ap.filter(z=>z.series===x.series&&z.status==='مجدول'&&z.start>=Date.now()-2*36e5):[x];
+    list.forEach(z=>z.status='ملغي');return {cancelled:list.length}}
+  if(fn==='getLeaderboard'){
+    if(!all)throw new Error('غير مسموح');
+    const rg=a[0]&&a[0].range,now=Date.now(),d0=new Date();let from=now-7*864e5,to=now+1,label='آخر 7 أيام',k='week';
+    if(rg==='month'){from=new Date(d0.getFullYear(),d0.getMonth(),1).getTime();label='الشهر الحالي';k='month'}
+    else if(rg==='prev'){from=new Date(d0.getFullYear(),d0.getMonth()-1,1).getTime();to=new Date(d0.getFullYear(),d0.getMonth(),1).getTime();label='الشهر اللي فات';k='prev'}
+    else if(rg==='30'){from=now-30*864e5;label='آخر 30 يوم';k='30'}
+    const rows=D.team.filter(p=>p.role==='sales').map(p=>{
+      const vv=D.vs.filter(v=>v.email===p.email&&v.ts>=from&&v.ts<to),aa=D.ap.filter(v=>v.email===p.email&&v.status!=='ملغي'&&v.start>=from&&v.start<to);
+      const o={name:p.name,visits:vv.length,minutes:Math.round(vv.reduce((s,v)=>s+(v.min||0),0)),done:vv.filter(v=>v.status==='تمت').length,
+        interested:vv.filter(v=>v.outcome==='مهتم').length,follow:vv.filter(v=>v.outcome==='محتاج متابعة').length,no:vv.filter(v=>v.outcome==='مش مهتم').length,booked:vv.filter(v=>v.outcome==='تم الحجز').length,
+        sched:aa.length,attended:aa.filter(v=>v.status==='تم').length,missed:aa.filter(v=>v.status==='مجدول'&&v.start<now-2*36e5).length,companies:new Set(vv.map(v=>v.companyId)).size};
+      const dd=o.attended+o.missed;o.rate=dd?Math.round(o.attended*100/dd):null;return o}).sort((x,y)=>(y.visits-x.visits)||(y.attended-x.attended)||(x.name<y.name?-1:1));
+    return {range:k,label,from,to,rows}}
   if(fn==='assignCompany'){
     if(m.role!=='admin')throw new Error('للأدمن فقط');const c=D.co.find(x=>x.id===a[0]);c.sales=a[1];c.open=!!a[2];return true}
   throw new Error('طلب غير معروف');
